@@ -533,7 +533,8 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   String _ayahTitle(int s, int a) {
     final q = _pages ? _pageQuran : _textQuran;
     final name = q?.surahName(s, 'ar').replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), '') ?? '';
-    return '$name $a';
+    // عنوان التلاوة في الإشعار وشاشة القفل: رقم الآية بأرقام عربي.
+    return '$name ${arabicDigits(a)}';
   }
 
   Future<void> _startRecitation({(int, int)? from}) async {
