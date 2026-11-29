@@ -530,6 +530,16 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     }
   }
 
+  /// اسم السورة اللي ظاهرة (أو "الطور – النجم" لو الشاشة فيها سورتين).
+  String? _surahNames() {
+    final q = _textQuran;
+    final sl = _surahLabel;
+    if (q == null || sl == null) return null;
+    final en = Localizations.localeOf(context).languageCode == 'en';
+    String name(int s) => en ? q.surahNamesEn[s - 1] : q.surahName(s, 'ar').replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), '');
+    return sl.$1 == sl.$2 ? name(sl.$1) : '${name(sl.$1)} – ${name(sl.$2)}';
+  }
+
   String _ayahTitle(int s, int a) {
     final q = _pages ? _pageQuran : _textQuran;
     final name = q?.surahName(s, 'ar').replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), '') ?? '';
@@ -753,6 +763,9 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   /// الآية اللي عند خط القراية (تلت الشاشة من فوق) في النص المتصل.
   /// رقم الصفحة (أو الصفحتين) اللي ظاهرين في النص المتصل.
   (int, int)? _pageLabel;
+
+  /// السورة (أو السورتين) اللي ظاهرين في الشاشة، للشريط اللي فوق.
+  (int, int)? _surahLabel;
   Timer? _pageTimer;
 
   void _onScrollPages() {
@@ -794,7 +807,13 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
       // المصحف الحر: الصفحات الظاهرة كلها بتتحسب (حتى لو السورة قصيرة ومفيش تمرير).
       if (r.personal) _notePersonalPages(label.$1, label.$2);
     }
-    if (label != _pageLabel) setState(() => _pageLabel = label);
+    final surahs = a == null ? null : (a.surah, b == null || b.surah < a.surah ? a.surah : b.surah);
+    if (label != _pageLabel || surahs != _surahLabel) {
+      setState(() {
+        _pageLabel = label;
+        _surahLabel = surahs;
+      });
+    }
   }
 
   _AyahPos? _lineAyah() {
@@ -1504,7 +1523,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
                           color: AppColors.navy.withValues(alpha: 0.92),
                           borderRadius: BorderRadius.circular(99),
                         ),
-                        child: _PagePill(pages: _pageLabel!),
+                        child: _PagePill(pages: _pageLabel!, surahs: _surahNames()),
                       ),
                     ),
                   ),
@@ -1801,9 +1820,12 @@ String arabicDigits(int n) => n.toString().split('').map((d) => '٠١٢٣٤٥٦�
 /// علامة بداية صفحة مصحف المدينة جوه النص المتصل.
 /// الشريط الثابت: "صفحة ٥٦٢ [رسمة]" أو "صفحة ٥٦٢ [رسمة] – ٥٦٣ [رسمة]".
 class _PagePill extends StatelessWidget {
-  const _PagePill({required this.pages});
+  const _PagePill({required this.pages, this.surahs});
 
   final (int, int) pages;
+
+  /// اسم السورة اللي ظاهرة (قبل رقم الصفحة).
+  final String? surahs;
 
   @override
   Widget build(BuildContext context) {
@@ -1815,6 +1837,10 @@ class _PagePill extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (surahs != null && surahs!.isNotEmpty) ...[
+          Flexible(child: Text(surahs!, style: style.copyWith(fontWeight: FontWeight.w700), overflow: TextOverflow.ellipsis)),
+          const Text('  ·  ', style: style),
+        ],
         Text(t.pageLabel(n(a)), style: style),
         const SizedBox(width: 6),
         PageSideIcon(page: a, color: Colors.white),
