@@ -24,17 +24,7 @@ class RecitationBar extends StatelessWidget {
     final audio = RecitationPlayer.instance;
     final ar = Localizations.localeOf(context).languageCode != 'en';
     final r = audio.reciter;
-    final bar = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
+    final reciterTile = InkWell(
               key: reciterKey,
               borderRadius: BorderRadius.circular(10),
               onTap: () => _settings(context),
@@ -55,8 +45,8 @@ class RecitationBar extends StatelessWidget {
                   ],
                 ),
               ),
-            ),
-          ),
+            );
+    final controls = <Widget>[
           // سرعة الاستماع: كل ضغطة السرعة اللي بعدها (١ ← ١٫٢٥ ← … ← ٢ ← ١).
           Tooltip(
             message: t.playbackSpeed,
@@ -103,7 +93,26 @@ class RecitationBar extends StatelessWidget {
                   ),
           ),
           IconButton(tooltip: t.stopRecitation, onPressed: audio.stop, icon: const Icon(Icons.close), visualDensity: VisualDensity.compact),
-        ],
+    ];
+    final bar = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border),
+      ),
+      // مكان ضيق (العمود الجانبي والموبايل بالعرض): اسم القارئ فوق والأزرار تحته.
+      child: LayoutBuilder(
+        builder: (context, c) => c.maxWidth < 380
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  reciterTile,
+                  Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: controls),
+                ],
+              )
+            : Row(children: [Expanded(child: reciterTile), ...controls]),
       ),
     );
     // الشاشات العريضة (الفولد مفتوح، التابلت): الشريط بعرض مناسب في النص.

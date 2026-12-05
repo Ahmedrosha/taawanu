@@ -21,6 +21,7 @@ import '../../widgets/quran_style.dart';
 import '../../widgets/ui.dart';
 import '../groups/group_board_screen.dart' show ReadRequest;
 import 'mushaf_page.dart';
+import 'mushaf_spread.dart';
 import 'recitation_bar.dart';
 import 'auto_read_bar.dart';
 import 'read_highlight.dart';
@@ -64,6 +65,31 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   late bool _qpc = Prefs.instance.pageStyle != 'hafs';
   PageController? _pager;
   int _page = 1;
+
+  /// آخر صفحة ظاهرة: نفس [_page]، أو الصفحة الشمال لما المصحف مفتوح على صفحتين.
+  int _pageEnd = 1;
+
+  /// الموبايل بالعرض: المصحف على صفحتين والتحكم في عمود جانبي.
+  bool _landscape = false;
+  bool? _landscapeSeen;
+  bool? _pagerLandscape;
+  final _spreadKey = GlobalKey<MushafSpreadState>();
+
+  /// الصفحات جاهزة تتحرك (الصفحة الواحدة أو المصحف المفتوح).
+  bool get _pagerReady => _landscape ? _spreadKey.currentState != null : (_pager?.hasClients ?? false);
+
+  /// يروح لصفحة (جوه حدود الورد).
+  void _showPage(int page, int first, {bool animate = true}) {
+    if (_landscape) {
+      _spreadKey.currentState?.goTo(page, animate: animate);
+    } else if (_pager?.hasClients ?? false) {
+      if (animate) {
+        _pager!.animateToPage(page - first, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+      } else {
+        _pager!.jumpToPage(page - first);
+      }
+    }
+  }
 
   /// آخر صفحة مسموح يوصلها: صفحة نهاية الربع اللي عليه (أو آخر الورد لو خلص).
   /// بتتحسب من [_read] كل مرة، عشان الزرار تحت ميبقاش متأخر عن الصفحات.
@@ -166,11 +192,11 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     final (s, a) = cur;
     if (_pages) {
       final layout = _layout, q = _pageQuran;
-      if (layout == null || q == null || !(_pager?.hasClients ?? false)) return;
+      if (layout == null || q == null || !_pagerReady) return;
       final (s1, a1) = _from(q);
       final first = layout.pageOf(s1, a1);
       final p = layout.pageOf(s, a);
-      if (p != _page && p <= _limitPage) _pager!.animateToPage(p - first, duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+      if ((p < _page || p > _pageEnd) && p <= _limitPage) _showPage(p, first);
     } else {
       final q = _textQuran;
       if (q == null) return;
@@ -460,7 +486,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
 
   /// الآية دي ظاهرة دلوقتي؟ (في صفحتها، أو جوه الشاشة في النص المتصل).
   bool _isOnScreen(int s, int a) {
-    if (_pages) return _layout != null && _layout!.pageOf(s, a) <= _page && _layout!.endPageOf(s, a) >= _page;
+    if (_pages) return _layout != null && _layout!.pageOf(s, a) <= _pageEnd && _layout!.endPageOf(s, a) >= _page;
     final span = _ayahSpan((s, a));
     final top = _viewTop;
     if (span == null || top == null || !_scroll.hasClients) return false;
@@ -853,7 +879,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     if (layout == null || q == null) return;
     final page = _pages ? _page : (pos == null ? null : layout.pageOf(pos.surah, pos.ayah));
     if (page == null) return;
-    _notePersonalPages(page, page);
+    _notePersonalPages(page, _pages ? _pageEnd : page);
   }
 
   /// صفحات اتشافت في المصحف الحر (في النص المتصل: من أول آية ظاهرة لآخر آية ظاهرة).
@@ -895,10 +921,10 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     setState(() => _flashAyah(pos));
     if (_pages) {
       final layout = _layout, q = _pageQuran;
-      if (layout == null || q == null || !(_pager?.hasClients ?? false)) return;
+      if (layout == null || q == null || !_pagerReady) return;
       final (s1, a1) = _from(q);
       final target = layout.pageOf(pos.surah, pos.ayah).clamp(layout.pageOf(s1, a1), _limitPage);
-      _pager!.jumpToPage(target - layout.pageOf(s1, a1));
+      _showPage(target, layout.pageOf(s1, a1), animate: false);
     } else {
       _jumpToAyah(pos, line: 0.3);
     }
@@ -946,7 +972,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   /// بين الصفحات والنص)، والشاشة بتروح للآية المنوّرة على طول.
   Future<void> _afterViewReady() async {
     for (var i = 0; i < 40 && mounted; i++) {
-      final ready = _pages ? (_layout != null && _pageQuran != null && (_pager?.hasClients ?? false)) : (_textQuran != null && _anchors.paragraphs.isNotEmpty);
+      final ready = _pages ? (_layout != null && _pageQuran != null && _pagerReady) : (_textQuran != null && _anchors.paragraphs.isNotEmpty);
       if (ready) break;
       await Future<void>.delayed(const Duration(milliseconds: 100));
     }
@@ -1033,6 +1059,20 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     final allDone = _read >= r.quarterCount;
     final (es, ea) = allDone ? (s2, a2) : q.quarterEnd(r.fromQuarter + _read);
     final limit = allDone ? last : layout.endPageOf(es, ea).clamp(first, last);
+    // اللف بين الطول والعرض: الصفحة الواحدة بتفتح على نفس المكان.
+    if (_pager != null && _pagerLandscape != null && _pagerLandscape != _landscape) {
+      final old = _pager!;
+      // من الصفحتين للصفحة الواحدة: نفتح على الصفحة اللي فيها مكان القراءة.
+      final saved = _AyahPos.parse(ReadPositions.instance.local(_posKey));
+      if (!_landscape && saved != null) {
+        final p = layout.pageOf(saved.surah, saved.ayah);
+        if (p >= _page && p <= _pageEnd) _page = p;
+      }
+      _pager = PageController(initialPage: _page.clamp(first, limit) - first);
+      if (!_landscape) _pageEnd = _page;
+      WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+    }
+    _pagerLandscape = _landscape;
     if (_pager == null) {
       final saved = _launchPos(q);
       var start = first;
@@ -1044,6 +1084,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
         start = layout.pageOf(s, a);
       }
       _page = start.clamp(first, limit);
+      _pageEnd = _page;
       _pager = PageController(initialPage: _page - first);
       if (r.personal) WidgetsBinding.instance.addPostFrameCallback((_) => _trackPersonal(null));
       if (_qpc) MushafFonts.instance.prefetch(_page);
@@ -1051,12 +1092,53 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     // بعد التراجع: لو واقف بعد الحد الجديد نرجع لصفحة نهاية الربع.
     if (_page > limit) {
       _page = limit;
+      if (!_landscape) _pageEnd = limit;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_pager?.hasClients ?? false) _pager!.jumpToPage(limit - first);
+        if (!_landscape && (_pager?.hasClients ?? false)) _pager!.jumpToPage(limit - first);
       });
     }
     // الآيات برا الورد، أو في الأرباع اللي لسه متفتحتش، بتظهر باهتة.
     bool inRange(int s, int a) => _cmp(s, a, s1, a1) >= 0 && _cmp(s, a, es, ea) <= 0;
+    Widget pageAt(int page) => MushafPage(
+          layout: layout,
+          quran: q,
+          page: page,
+          qpc: _qpc,
+          inRange: inRange,
+          highlight: _highlight,
+          onUseHafs: _useHafs,
+          onAyahTap: _ayahMenu,
+        );
+    if (_landscape) {
+      // المصحف مفتوح: الفردية يمين والزوجية شمال، والتقليب بالسحب زي الورق.
+      return Listener(
+        onPointerDown: _onPointer,
+        onPointerMove: _onPointer,
+        onPointerUp: _onPointer,
+        onPointerCancel: _onPointer,
+        key: _kPage,
+        child: MushafSpread(
+          key: _spreadKey,
+          initialPage: _page,
+          minPage: first,
+          maxPage: limit,
+          pageBuilder: (context, page) => pageAt(page),
+          onSpreadChanged: (right, left) {
+            if (!mounted) return;
+            setState(() {
+              _page = right < first ? first : right;
+              _pageEnd = left > limit ? limit : left;
+            });
+            if (_qpc) {
+              MushafFonts.instance.prefetch(right);
+              MushafFonts.instance.prefetch(left);
+            }
+            _saveTimer?.cancel();
+            _saveTimer = Timer(const Duration(milliseconds: 800), _savePosition);
+          },
+        ),
+      );
+    }
     return Listener(
       onPointerDown: _onPointer,
       onPointerMove: _onPointer,
@@ -1070,21 +1152,12 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
           controller: _pager,
           itemCount: limit - first + 1,
           onPageChanged: (i) {
-            setState(() => _page = first + i);
+            setState(() => _page = _pageEnd = first + i);
             if (_qpc) MushafFonts.instance.prefetch(_page);
             _saveTimer?.cancel();
             _saveTimer = Timer(const Duration(milliseconds: 800), _savePosition);
           },
-          itemBuilder: (context, i) => MushafPage(
-            layout: layout,
-            quran: q,
-            page: first + i,
-            qpc: _qpc,
-            inRange: inRange,
-            highlight: _highlight,
-            onUseHafs: _useHafs,
-            onAyahTap: _ayahMenu,
-          ),
+          itemBuilder: (context, i) => pageAt(first + i),
         ),
       ),
     );
@@ -1365,64 +1438,170 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
 
   Widget _scaffold(BuildContext context) {
     final t = AppLocalizations.of(context);
+    final size = MediaQuery.sizeOf(context);
+    // الموبايل بالعرض: المصحف شمال والتحكم كله في عمود على اليمين.
+    final land = size.width > size.height * 1.15;
+    if (_landscapeSeen != null && land != _landscapeSeen) _onRotate();
+    _landscapeSeen = _landscape = land;
+    if (_landscape) return _landscapeScaffold(context, t, size);
+    final modeBar = _autoModeBar(t);
     return Scaffold(
       backgroundColor: AppColors.paper,
       appBar: AppBar(
         backgroundColor: AppColors.paper,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (r.personal)
-              Text(r.groupName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))
-            else ...[
-              Text(rangeLabel(t, r.fromQuarter, r.toQuarter), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
-              Text(r.groupName, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-            ],
-          ],
-        ),
+        title: _titleBlock(t),
         // زرار الكتاب دايمًا آخر واحد (أقصى الشمال)، فمكانه ثابت بين الصفحات والنص المتصل.
-        actions: [
-          if (!_following) ...[
-            IconButton(key: _kPlay, tooltip: t.listen, onPressed: _startRecitation, icon: const Icon(Icons.play_circle_outline)),
-            IconButton(key: _kAuto, tooltip: t.autoRead, onPressed: _startAutoRead, icon: const Icon(Icons.visibility_outlined)),
-          ],
-          if (!_pages) ...[
-            IconButton(tooltip: t.chooseFont, onPressed: _pickFont, icon: const Icon(Icons.font_download_outlined)),
-            IconButton(tooltip: t.textSize, onPressed: () => _changeFont(-2), icon: const Icon(Icons.text_decrease)),
-            IconButton(tooltip: t.textSize, onPressed: () => _changeFont(2), icon: const Icon(Icons.text_increase)),
-          ],
-          IconButton(
-            key: _kView,
-            tooltip: _pages ? t.viewText : t.mushafPagesView,
-            onPressed: () => _setView(_pages ? 'text' : 'pages'),
-            icon: const Icon(Icons.menu_book_outlined),
-          ),
-        ],
+        actions: _actionButtons(t),
         // القراءة الصامتة شغالة: تنوّر آية، ولا كلمة، ولا من غير.
-        bottom: _auto.active
-            ? PreferredSize(
-                preferredSize: const Size.fromHeight(48),
-                child: Padding(
-                  key: _kMode,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: SegmentedButton<String>(
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                    segments: [
-                      ButtonSegment(value: 'ayah', label: Text(t.autoModeAyah)),
-                      ButtonSegment(value: 'word', label: Text(t.autoModeWord)),
-                      ButtonSegment(value: 'none', label: Text(t.autoModeNone)),
-                      if (!_pages) ButtonSegment(value: 'manual', label: Text(t.autoModeManual)),
-                    ],
-                    // اليدوي للنص المتصل بس: في الصفحات بيبقى زي "بدون".
-                    selected: {_pages && _auto.mode == 'manual' ? 'none' : _auto.mode},
-                    onSelectionChanged: (v) => _auto.setMode(v.first),
-                  ),
-                ),
-              )
-            : null,
+        bottom: modeBar == null ? null : PreferredSize(preferredSize: const Size.fromHeight(48), child: modeBar),
       ),
-      body: FutureBuilder<(QuranData, MushafLayout?)>(
+      body: _readerBody(t),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 12, 10),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [..._markControls(t), ..._playerBars(), ..._finishControls(t)],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// اللف بين الطول والعرض: النص بيترص من جديد، فبنرجع لنفس الآية بعد ما يتبني.
+  void _onRotate() {
+    final pos = _readingPosition();
+    if (pos != null) _storePosition(pos);
+    _scrolled = false;
+    _anchors.paragraphs.clear();
+    _paraRate.clear();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _afterViewReady());
+  }
+
+  /// بالعرض: عمود التحكم يمين (العنوان، الأزرار، التلاوة، وتحت خالص التقدّم)، والمصحف واخد الباقي.
+  Widget _landscapeScaffold(BuildContext context, AppLocalizations t, Size size) {
+    final dir = Directionality.of(context);
+    final side = _pages ? (size.width * 0.28).clamp(250.0, 300.0) : (size.width / 3).clamp(270.0, 380.0);
+    final modeBar = _autoModeBar(t);
+    final pill = !_pages && _pageLabel != null;
+    final panel = CustomScrollView(
+      slivers: [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const BackButton(),
+                    Expanded(child: _titleBlock(t)),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Wrap(alignment: WrapAlignment.center, children: _actionButtons(t)),
+                if (modeBar != null) FittedBox(fit: BoxFit.scaleDown, child: modeBar),
+                if (pill)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.navy.withValues(alpha: 0.92),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: _PagePill(pages: _pageLabel!, surahs: _surahNames()),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                ..._playerBars(),
+                const Spacer(),
+                const SizedBox(height: 8),
+                ..._markControls(t),
+                ..._finishControls(t),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+    return Scaffold(
+      backgroundColor: AppColors.paper,
+      body: SafeArea(
+        child: Directionality(
+          // العمود دايمًا على اليمين، حتى لو التطبيق إنجليزي.
+          textDirection: TextDirection.rtl,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(width: side, child: Directionality(textDirection: dir, child: panel)),
+              VerticalDivider(width: 1, thickness: 1, color: AppColors.border),
+              Expanded(child: Directionality(textDirection: dir, child: _readerBody(t))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _titleBlock(AppLocalizations t) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (r.personal)
+            Text(r.groupName, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))
+          else ...[
+            Text(rangeLabel(t, r.fromQuarter, r.toQuarter), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+            Text(r.groupName, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ],
+        ],
+      );
+
+  List<Widget> _actionButtons(AppLocalizations t) => [
+        if (!_following) ...[
+          IconButton(key: _kPlay, tooltip: t.listen, onPressed: _startRecitation, icon: const Icon(Icons.play_circle_outline)),
+          IconButton(key: _kAuto, tooltip: t.autoRead, onPressed: _startAutoRead, icon: const Icon(Icons.visibility_outlined)),
+        ],
+        if (!_pages) ...[
+          IconButton(tooltip: t.chooseFont, onPressed: _pickFont, icon: const Icon(Icons.font_download_outlined)),
+          IconButton(tooltip: t.textSize, onPressed: () => _changeFont(-2), icon: const Icon(Icons.text_decrease)),
+          IconButton(tooltip: t.textSize, onPressed: () => _changeFont(2), icon: const Icon(Icons.text_increase)),
+        ],
+        IconButton(
+          key: _kView,
+          tooltip: _pages ? t.viewText : t.mushafPagesView,
+          onPressed: () => _setView(_pages ? 'text' : 'pages'),
+          icon: const Icon(Icons.menu_book_outlined),
+        ),
+      ];
+
+  Widget? _autoModeBar(AppLocalizations t) {
+    if (!_auto.active) return null;
+    return Padding(
+      key: _kMode,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: SegmentedButton<String>(
+        showSelectedIcon: false,
+        style: const ButtonStyle(visualDensity: VisualDensity.compact),
+        segments: [
+          ButtonSegment(value: 'ayah', label: Text(t.autoModeAyah)),
+          ButtonSegment(value: 'word', label: Text(t.autoModeWord)),
+          ButtonSegment(value: 'none', label: Text(t.autoModeNone)),
+          if (!_pages) ButtonSegment(value: 'manual', label: Text(t.autoModeManual)),
+        ],
+        // اليدوي للنص المتصل بس: في الصفحات بيبقى زي "بدون".
+        selected: {_pages && _auto.mode == 'manual' ? 'none' : _auto.mode},
+        onSelectionChanged: (v) => _auto.setMode(v.first),
+      ),
+    );
+  }
+
+  Widget _readerBody(AppLocalizations t) {
+    return FutureBuilder<(QuranData, MushafLayout?)>(
         key: ValueKey('$_view|${Prefs.instance.readerFont}|${Prefs.instance.textTajweed}'),
         future: _data,
         builder: (context, snap) {
@@ -1510,7 +1689,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
             ),
           ),
               // رقم صفحة مصحف المدينة للي ظاهر على الشاشة (صفحة أو صفحتين).
-              if (_pageLabel != null)
+              if (_pageLabel != null && !_landscape)
                 Positioned(
                   top: 8,
                   left: 0,
@@ -1531,76 +1710,78 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
             ],
           );
         },
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 12, 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // في وضع الصفحات زرار تسجيل الربع بيظهر في صفحة نهاية الربع بس.
-              if (_pages && _read < r.quarterCount && _page < _limitPage)
-                Padding(
-                  key: _kMark,
-                  padding: const EdgeInsets.only(left: 8, bottom: 8),
-                  child: Text(t.readToQuarterEnd, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                ),
-              if (_pages && _read < r.quarterCount && _page >= _limitPage)
-                Padding(
-                  key: _kMark,
-                  padding: const EdgeInsets.only(left: 8, bottom: 8),
-                  child: FilledButton(
-                    onPressed: _busy ? null : _markQuarter,
-                    child: Text(_read == r.quarterCount - 1
-                        ? (r.isPortion ? t.finishPortionExtra : t.finishedPortion)
-                        : '${t.markQuarterDone} · ${rangeLabel(t, r.fromQuarter + _read, r.fromQuarter + _read)}'),
-                  ),
-                ),
-              // شريط التلاوة تحت زرار "خلصت الربع" ومنفصل عنه، عشان ميتداسش عليه بالغلط.
-              if (_auto.active)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 8),
-                  child: AutoReadBar(speedKey: _kSpeed),
-                ),
-              if (_audio.active)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, top: 4, bottom: 8),
-                  child: RecitationBar(
-                    ayahs: () => _recitationAyahs(from: _audio.current),
-                    onRestart: _startRecitation,
-                    reciterKey: _kReciter,
-                    downloadKey: _kDownload,
-                  ),
-                ),
-              // سورة من الورد الشخصي: "خلصت السورة" (أو إنها خلصت).
-              if (_goal != null || _khatma)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: _goalDone
-                      ? Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.check_circle, color: AppColors.statusDone),
-                            const SizedBox(width: 6),
-                            Text(_khatma ? t.personalKhatmaDone : t.personalSurahDone,
-                                style: TextStyle(color: AppColors.statusDone, fontWeight: FontWeight.w700)),
-                          ],
-                        )
-                      : FilledButton(onPressed: _finishGoal, child: Text(_khatma ? t.personalFinishKhatma : t.personalFinishSurah)),
-                ),
-              // خلّص الورد كله مرة واحدة (للي بيقرا من مصحف ورق).
-              if (!r.personal && _read < r.quarterCount - 1)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    onPressed: _busy ? null : _finishAll,
-                    icon: const Icon(Icons.done_all, size: 18),
-                    label: Text(t.finishAll),
-                  ),
-                ),
-              if (!r.personal)
-              Row(
+      );
+  }
+
+  /// في وضع الصفحات زرار تسجيل الربع بيظهر في صفحة نهاية الربع بس.
+  List<Widget> _markControls(AppLocalizations t) => [
+        if (_pages && _read < r.quarterCount && _pageEnd < _limitPage)
+          Padding(
+            key: _kMark,
+            padding: const EdgeInsets.only(left: 8, bottom: 8),
+            child: Text(t.readToQuarterEnd, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+          ),
+        if (_pages && _read < r.quarterCount && _pageEnd >= _limitPage)
+          Padding(
+            key: _kMark,
+            padding: const EdgeInsets.only(left: 8, bottom: 8),
+            child: FilledButton(
+              onPressed: _busy ? null : _markQuarter,
+              child: Text(_read == r.quarterCount - 1
+                  ? (r.isPortion ? t.finishPortionExtra : t.finishedPortion)
+                  : '${t.markQuarterDone} · ${rangeLabel(t, r.fromQuarter + _read, r.fromQuarter + _read)}'),
+            ),
+          ),
+      ];
+
+  /// شريط التلاوة تحت زرار "خلصت الربع" ومنفصل عنه، عشان ميتداسش عليه بالغلط.
+  List<Widget> _playerBars() => [
+        if (_auto.active)
+          Padding(
+            padding: const EdgeInsets.only(left: 8, top: 4, bottom: 8),
+            child: AutoReadBar(speedKey: _kSpeed),
+          ),
+        if (_audio.active)
+          Padding(
+            padding: const EdgeInsets.only(left: 8, top: 4, bottom: 8),
+            child: RecitationBar(
+              ayahs: () => _recitationAyahs(from: _audio.current),
+              onRestart: _startRecitation,
+              reciterKey: _kReciter,
+              downloadKey: _kDownload,
+            ),
+          ),
+      ];
+
+  List<Widget> _finishControls(AppLocalizations t) => [
+        // سورة من الورد الشخصي: "خلصت السورة" (أو إنها خلصت).
+        if (_goal != null || _khatma)
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: _goalDone
+                ? Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.check_circle, color: AppColors.statusDone),
+                      const SizedBox(width: 6),
+                      Text(_khatma ? t.personalKhatmaDone : t.personalSurahDone,
+                          style: TextStyle(color: AppColors.statusDone, fontWeight: FontWeight.w700)),
+                    ],
+                  )
+                : FilledButton(onPressed: _finishGoal, child: Text(_khatma ? t.personalFinishKhatma : t.personalFinishSurah)),
+          ),
+        // خلّص الورد كله مرة واحدة (للي بيقرا من مصحف ورق).
+        if (!r.personal && _read < r.quarterCount - 1)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _busy ? null : _finishAll,
+              icon: const Icon(Icons.done_all, size: 18),
+              label: Text(t.finishAll),
+            ),
+          ),
+        if (!r.personal)
+          Row(
             children: [
               Expanded(
                 child: Column(
@@ -1624,12 +1805,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
               ),
             ],
           ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+      ];
 }
 
 class _QuarterHeader extends StatelessWidget {
