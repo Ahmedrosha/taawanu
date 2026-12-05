@@ -1,7 +1,7 @@
 name: Groups report
 
 # يدوي: تقرير بأسماء المجموعات وأرقامها لصاحب التطبيق. الملف بيتشفّر بالمفتاح العام اللي في tools/report_pubkey.pem
-# قبل ما يترفع، ومفتاح فك التشفير مش في الريبو. السجل مفيهوش غير "تم".
+# قبل ما يطلع في السجل، ومفتاح فك التشفير مش في الريبو.
 on:
   workflow_dispatch:
 
@@ -33,8 +33,8 @@ jobs:
           openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/report.json" -out "$RUNNER_TEMP/out/report.enc" -pass "file:$RUNNER_TEMP/k.bin"
           openssl pkeyutl -encrypt -pubin -inkey tools/report_pubkey.pem -pkeyopt rsa_padding_mode:oaep -in "$RUNNER_TEMP/k.bin" -out "$RUNNER_TEMP/out/key.enc"
           shred -u "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/k.bin" "$RUNNER_TEMP/sa.json"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: groups-report
-          path: ${{ runner.temp }}/out/
-          retention-days: 1
+      # مشفّر بالكامل: مينفعش يتقري من غير المفتاح الخاص.
+      - name: Encrypted output
+        run: |
+          echo "KEY_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/key.enc"; echo; echo "KEY_END"
+          echo "DATA_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/report.enc"; echo; echo "DATA_END"
