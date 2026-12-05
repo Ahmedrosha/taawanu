@@ -63,8 +63,8 @@ class MushafSpreadState extends State<MushafSpread> with SingleTickerProviderSta
   }
 
   @override
-  void didUpdateWidget(MushafSpread old) {
-    super.didUpdateWidget(old);
+  void didUpdateWidget(MushafSpread oldWidget) {
+    super.didUpdateWidget(oldWidget);
     // بعد التراجع: لو واقف بعد الحد الجديد نرجع لآخر فرشة مسموحة.
     final s = _spread.clamp(_minSpread, _maxSpread);
     if (s != _spread) {
