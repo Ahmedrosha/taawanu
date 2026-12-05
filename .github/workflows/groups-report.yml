@@ -1,0 +1,40 @@
+name: Groups report
+
+# يدوي: تقرير بأسماء المجموعات وأرقامها لصاحب التطبيق. الملف بيتشفّر بالمفتاح العام اللي في tools/report_pubkey.pem
+# قبل ما يترفع، ومفتاح فك التشفير مش في الريبو. السجل مفيهوش غير "تم".
+on:
+  workflow_dispatch:
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Service account from secrets
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: mkdir -p "$RUNNER_TEMP/gr" && cd "$RUNNER_TEMP/gr" && npm init -y >/dev/null && npm install --silent firebase-admin
+      - name: Build report
+        env:
+          NODE_PATH: ${{ runner.temp }}/gr/node_modules
+          REPORT_OUT: ${{ runner.temp }}/report.json
+        run: node tools/groups_report.js
+      - name: Encrypt
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/out"
+          openssl rand -out "$RUNNER_TEMP/k.bin" 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$RUNNER_TEMP/report.json" -out "$RUNNER_TEMP/out/report.enc" -pass "file:$RUNNER_TEMP/k.bin"
+          openssl pkeyutl -encrypt -pubin -inkey tools/report_pubkey.pem -pkeyopt rsa_padding_mode:oaep -in "$RUNNER_TEMP/k.bin" -out "$RUNNER_TEMP/out/key.enc"
+          shred -u "$RUNNER_TEMP/report.json" "$RUNNER_TEMP/k.bin" "$RUNNER_TEMP/sa.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: groups-report
+          path: ${{ runner.temp }}/out/
+          retention-days: 1
