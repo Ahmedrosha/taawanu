@@ -195,28 +195,55 @@ def _emissions(path, proc, model):
 
 
 def _force(surah, em, dur, vocab, proc, basmala):
+    """المطابقة الإجبارية. السور الطويلة بتتعمل على دفعات (كام كلمة في المرة) عشان الذاكرة:
+    كل دفعة بنقبل منها الكلمات إلا آخر شوية، ونكمّل من أول كلمة ما اتقبلتش."""
     import torch, torchaudio
-    frame = dur / em.shape[0]
+    T = em.shape[0]
+    frame = dur / T
     ref, n = reference(surah, basmala)
     sep = vocab.get('|')
-    targets, owner = [], []  # owner = رقم الكلمة في ref لكل رمز
+    blank = proc.tokenizer.pad_token_id
+    words = []  # (رقم الكلمة، رموزها)
     for wi, (w, _) in enumerate(ref):
         ids = [vocab[c] for c in w if c in vocab]
-        if not ids:
-            continue
-        if targets and sep is not None:
-            targets.append(sep)
-            owner.append(-1)
-        targets += ids
-        owner += [wi] * len(ids)
-    blank = proc.tokenizer.pad_token_id
-    ali, scores = torchaudio.functional.forced_align(em[None], torch.tensor([targets], dtype=torch.int32), blank=blank)
-    spans = torchaudio.functional.merge_tokens(ali[0], scores[0].exp())
-    word_start = {}
-    for tok, sp in zip(range(len(targets)), spans):
-        wi = owner[tok]
-        if wi >= 0 and wi not in word_start:
-            word_start[wi] = sp.start * frame
+        if ids:
+            words.append((wi, ids))
+    total_tok = sum(len(x) + 1 for _, x in words)
+    per_tok = T / max(total_tok, 1)
+    word_start, word_score = {}, []
+    BLOCK, KEEP_BACK = 120, 15
+    pos, start = 0, 0
+    while pos < len(words):
+        last = pos + BLOCK >= len(words)
+        block = words[pos:] if last else words[pos:pos + BLOCK]
+        targets, owner = [], []
+        for k, (wi, ids) in enumerate(block):
+            if targets and sep is not None:
+                targets.append(sep)
+                owner.append(-1)
+            targets += ids
+            owner += [k] * len(ids)
+        win = T - start if last else min(T - start, int(len(targets) * per_tok * 1.8) + 400)
+        if win < len(targets):
+            win = T - start
+        seg = em[start:start + win]
+        ali, scores = torchaudio.functional.forced_align(seg[None], torch.tensor([targets], dtype=torch.int32), blank=blank)
+        spans = torchaudio.functional.merge_tokens(ali[0], scores[0].exp())
+        bstart, bscore = {}, {}
+        for tok, sp in enumerate(spans):
+            k = owner[tok]
+            if k < 0:
+                continue
+            bstart.setdefault(k, start + sp.start)
+            bscore.setdefault(k, []).append(float(sp.score))
+        accept = len(block) if last else len(block) - KEEP_BACK
+        for k in range(accept):
+            word_start[block[k][0]] = bstart[k] * frame
+            word_score.extend(bscore[k])
+        if last:
+            break
+        start = bstart[accept]
+        pos += accept
     first = {}
     for wi, (_, a) in enumerate(ref):
         if a not in first and wi in word_start:
@@ -227,7 +254,7 @@ def _force(surah, em, dur, vocab, proc, basmala):
         st = first[a]
         e = first[ayah_ids[k + 1]] if k + 1 < len(ayah_ids) else dur
         rows.append([a, int(st * 1000), int(e * 1000)])
-    conf = float(sum(sp.score for sp in spans) / max(len(spans), 1))
+    conf = sum(word_score) / max(len(word_score), 1)
     stats = {'surah': surah, 'ayahs': n, 'duration_s': round(dur, 1), 'timed': f'{len([a for a in ayah_ids if a > 0])}/{n}',
              'has_basmala': 0 in first, 'mean_token_conf': round(conf, 3), 'first_rows': rows[:4]}
     return rows, stats
