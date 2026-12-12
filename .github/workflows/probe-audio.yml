@@ -1,0 +1,35 @@
+name: Probe audio
+# يدوي: بيقارن ملفات صوت (الجودة، المدة، مستوى الصوت). مفيش رفع لأي حاجة.
+on:
+  workflow_dispatch:
+    inputs:
+      urls:
+        description: "روابط مفصولة بـ |"
+        required: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Probe
+        env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          IFS='|' read -ra LIST <<< "$URLS"
+          n=0
+          for u in "${LIST[@]}"; do
+            n=$((n+1)); f="f$n.mp3"
+            curl -sSLf --retry 3 -o "$f" "$u" || { echo "PROBE $n download failed"; continue; }
+            echo "PROBE $n size=$(stat -c%s $f)"
+            ffprobe -v error -show_entries format=duration,bit_rate:stream=codec_name,sample_rate,channels,bit_rate -of compact "$f" | sed "s/^/PROBE $n /"
+            ffmpeg -hide_banner -i "$f" -af "volumedetect,ebur128=framelog=quiet" -f null - 2>&1 | grep -E "mean_volume|max_volume|I:|LRA:" | sed "s/^/PROBE $n /"
+            # أعلى تردد فيه طاقة (بيبيّن لو التسجيل اتضغط من جودة أقل).
+            ffmpeg -hide_banner -loglevel error -i "$f" -ac 1 -ar 44100 -f f32le - | python3 -c "
+          import sys,numpy as np
+          x=np.frombuffer(sys.stdin.buffer.read(),dtype=np.float32)
+          n=4096;k=len(x)//n
+          s=np.abs(np.fft.rfft(x[:k*n].reshape(k,n)*np.hanning(n),axis=1)).mean(0)
+          db=20*np.log10(s/s.max()+1e-12);fr=np.fft.rfftfreq(n,1/44100)
+          print('PROBE $n cutoff_hz(-60dB)=',int(fr[np.where(db>-60)[0].max()]))
+          "
+          done
