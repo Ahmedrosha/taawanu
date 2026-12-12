@@ -49,6 +49,10 @@ def transcribe(path):
     if _pipe is None:
         from transformers import pipeline
         _pipe = pipeline('automatic-speech-recognition', model=MODEL, chunk_length_s=30, stride_length_s=5, device='cpu')
+        # الموديلات المتدرّبة على القرآن ساعات ناقصها إعدادات التوقيت: بناخدها من Whisper الأصلي بنفس الحجم.
+        from transformers import GenerationConfig
+        size = next((x for x in ('tiny', 'base', 'small', 'medium', 'large-v3', 'large') if x in MODEL.split('/')[-1]), 'base')
+        _pipe.model.generation_config = GenerationConfig.from_pretrained(f'openai/whisper-{size}')
     res = _pipe(path, return_timestamps='word', generate_kwargs={'language': 'arabic', 'task': 'transcribe'})
     out = []
     for c in res.get('chunks', []):
