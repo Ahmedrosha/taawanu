@@ -27,7 +27,7 @@ class Reciter {
   /// تسجيل بجودة أقل (أقل من 64kbps).
   final bool lowQuality;
 
-  /// تلاوة ملف لكل سورة (BASE/001.mp3)، وتوقيت الآيات في assets/timings/[id].json.
+  /// تلاوة ملف لكل سورة (BASE/001.m4a)، وتوقيت الآيات في assets/timings/[id].json.
   /// بتتشغل متصلة من غير تقطيع (قطعة واحدة لكل سورة جوه الورد)، والتوقيت للتنوير بس.
   final String? surahBase;
 
@@ -102,7 +102,7 @@ class RecitationPlayer extends ChangeNotifier {
     Reciter('husary_muallim', 'الحصري المعلّم', 'Al-Husary (teaching)', 'Husary_Muallim_128kbps', style: ReciterStyle.teaching),
     // حدر: ملف لكل سورة بتوقيت الآيات، وبيشتغل متصل.
     Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
-        style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'youtube.com/@Ahmed24deban'),
+        style: ReciterStyle.hadr, surahBase: 'https://taawanu.app/audio/deban_hadr', source: 'youtube.com/@Ahmed24deban'),
   ];
 
   static Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);
@@ -230,8 +230,8 @@ class RecitationPlayer extends ChangeNotifier {
   }
 
   /// ملف السورة كله (للقرّاء اللي تلاوتهم ملف لكل سورة).
-  String _surahFile(int s) => 'surah_${s.toString().padLeft(3, '0')}.mp3';
-  String _surahUrl(Reciter r, int s) => '${r.surahBase}/${s.toString().padLeft(3, '0')}.mp3';
+  String _surahFile(int s) => 'surah_${s.toString().padLeft(3, '0')}.m4a';
+  String _surahUrl(Reciter r, int s) => '${r.surahBase}/${s.toString().padLeft(3, '0')}.m4a';
 
   /// توقيت الآيات: سورة ← آية ← (بداية، نهاية) بالمللي ثانية. الآية ٠ = البسملة.
   final _timings = <String, Map<int, Map<int, (int, int)>>>{};
@@ -344,14 +344,8 @@ class RecitationPlayer extends ChangeNotifier {
   /// آية من ملف السورة: نفس الملف (متحمّل أو من النت)، من بدايتها لنهايتها.
   Future<AudioSource> _clip(Directory dir, Reciter r, int s, (int, int) seg) async {
     final local = File('${dir.path}/${_surahFile(s)}');
-    // القفز في ملفات MP3 تقريبي افتراضيًا (الصوت بيبدأ قبل الآية بشوية): بنطلب توقيت دقيق على النظامين.
-    final child = ProgressiveAudioSource(
-      await local.exists() ? Uri.file(local.path) : Uri.parse(_surahUrl(r, s)),
-      options: const ProgressiveAudioSourceOptions(
-        androidExtractorOptions: AndroidExtractorOptions(mp3Flags: AndroidExtractorOptions.flagMp3EnableIndexSeeking),
-        darwinAssetOptions: DarwinAssetOptions(preferPreciseDurationAndTiming: true),
-      ),
-    );
+    // M4A فيه فهرس، فالقفز لأول الآية دقيق وفوري (في MP3 كان تقريبي أو بطيء).
+    final child = await local.exists() ? AudioSource.file(local.path) : AudioSource.uri(Uri.parse(_surahUrl(r, s)));
     return ClippingAudioSource(child: child, start: Duration(milliseconds: seg.$1), end: Duration(milliseconds: seg.$2));
   }
 

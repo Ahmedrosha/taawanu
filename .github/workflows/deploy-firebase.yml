@@ -45,6 +45,20 @@ jobs:
           pip install --quiet fonttools brotli
           python3 tools/build_mushaf_fonts.py "$RUNNER_TEMP/ml/fonts/QPC2" site/mushaf/qpc2
           echo "::notice title=Mushaf fonts::$(ls site/mushaf/qpc2 | wc -l) files, $(du -sh site/mushaf/qpc2 | cut -f1)"
+      # تلاوة الحدر (الشيخ أحمد ديبان): من Internet Archive، بتتحوّل لـ M4A عشان القفز لأي آية يبقى دقيق وفوري،
+      # وتترفع على taawanu.app/audio/deban_hadr. التحويل ثابت (bitexact)، فالملفات اللي ما اتغيرتش مش بتترفع تاني.
+      - name: Hadr audio
+        if: contains(inputs.target, 'hosting')
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+          mkdir -p site/audio/deban_hadr "$RUNNER_TEMP/mp3"
+          seq -f "%03g" 1 114 | xargs -P 6 -I{} sh -c '
+            curl -sSLf --retry 5 --retry-delay 5 -o "$RUNNER_TEMP/mp3/{}.mp3" "https://archive.org/download/Z02_20190528/{}.mp3" &&
+            ffmpeg -loglevel error -y -i "$RUNNER_TEMP/mp3/{}.mp3" -map 0:a:0 -map_metadata -1 -c:a aac -b:a 96k \
+              -fflags +bitexact -flags:a +bitexact -movflags +faststart "site/audio/deban_hadr/{}.m4a" || echo "FAILED {}"'
+          n=$(ls site/audio/deban_hadr/*.m4a | wc -l)
+          echo "::notice title=Hadr audio::$n files, $(du -sh site/audio/deban_hadr | cut -f1)"
+          [ "$n" -eq 114 ] || { echo "::error::Hadr audio: only $n of 114 files"; exit 1; }
       - name: Deploy
         run: |
           set +e
