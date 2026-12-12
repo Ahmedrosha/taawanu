@@ -344,7 +344,14 @@ class RecitationPlayer extends ChangeNotifier {
   /// آية من ملف السورة: نفس الملف (متحمّل أو من النت)، من بدايتها لنهايتها.
   Future<AudioSource> _clip(Directory dir, Reciter r, int s, (int, int) seg) async {
     final local = File('${dir.path}/${_surahFile(s)}');
-    final child = await local.exists() ? AudioSource.file(local.path) : AudioSource.uri(Uri.parse(_surahUrl(r, s)));
+    // القفز في ملفات MP3 تقريبي افتراضيًا (الصوت بيبدأ قبل الآية بشوية): بنطلب توقيت دقيق على النظامين.
+    final child = ProgressiveAudioSource(
+      await local.exists() ? Uri.file(local.path) : Uri.parse(_surahUrl(r, s)),
+      options: const ProgressiveAudioSourceOptions(
+        androidExtractorOptions: AndroidExtractorOptions(mp3Flags: AndroidExtractorOptions.flagMp3EnableIndexSeeking),
+        darwinAssetOptions: DarwinAssetOptions(preferPreciseDurationAndTiming: true),
+      ),
+    );
     return ClippingAudioSource(child: child, start: Duration(milliseconds: seg.$1), end: Duration(milliseconds: seg.$2));
   }
 
