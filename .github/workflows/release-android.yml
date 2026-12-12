@@ -5,6 +5,10 @@ name: Release Android
 on:
   workflow_dispatch:
     inputs:
+      hadr_preview:
+        description: "نسخة تجريبية فيها قارئ الحدر (متتقدّمش للمتجر)"
+        type: boolean
+        default: false
       track:
         description: "يترفع على أنهي مسار في Play Console (none = بناء بس)"
         type: choice
@@ -47,7 +51,7 @@ jobs:
       - name: Build app bundle
         run: |
           set +e
-          flutter build appbundle --release --build-number=${{ github.run_number }} > build.log 2>&1
+          flutter build appbundle --release ${{ inputs.hadr_preview && '--dart-define=HADR_PREVIEW=true' || '' }} --build-number=${{ github.run_number }} > build.log 2>&1
           code=$?
           cat build.log
           if [ $code -ne 0 ]; then

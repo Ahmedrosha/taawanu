@@ -4,6 +4,10 @@ name: TestFlight
 on:
   workflow_dispatch:
     inputs:
+      hadr_preview:
+        description: "نسخة تجريبية فيها قارئ الحدر (متتقدّمش للمتجر)"
+        type: boolean
+        default: false
       full_build:
         description: "الطريقة القديمة: بناء كامل من غير توقيع قبل الـArchive (أبطأ)"
         type: boolean
@@ -51,7 +55,7 @@ jobs:
         run: |
           set +e
           # الافتراضي: تجهيز المشروع بس (pod install والإعدادات)، والـArchive هو اللي بيبني مرة واحدة.
-          flutter build ios --release --no-codesign ${{ inputs.full_build && ' ' || '--config-only' }} --build-number=${{ github.run_number }} > flutter-build.log 2>&1
+          flutter build ios --release ${{ inputs.hadr_preview && '--dart-define=HADR_PREVIEW=true' || '' }} --no-codesign ${{ inputs.full_build && ' ' || '--config-only' }} --build-number=${{ github.run_number }} > flutter-build.log 2>&1
           code=$?
           tail -40 flutter-build.log
           if [ $code -ne 0 ]; then
