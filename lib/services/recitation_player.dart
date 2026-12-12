@@ -100,10 +100,8 @@ class RecitationPlayer extends ChangeNotifier {
     Reciter('minshawi_mujawwad', 'محمد صديق المنشاوي', 'Mohamed Al-Minshawi', 'Minshawy_Mujawwad_192kbps', style: ReciterStyle.mujawwad),
     Reciter('abdulbasit_mujawwad', 'عبد الباسط عبد الصمد', 'Abdul Basit', 'Abdul_Basit_Mujawwad_128kbps', style: ReciterStyle.mujawwad),
     Reciter('husary_muallim', 'الحصري المعلّم', 'Al-Husary (teaching)', 'Husary_Muallim_128kbps', style: ReciterStyle.teaching),
-    // حدر: ملف لكل سورة بتوقيت الآيات. لسه في التجربة (مستني إذن الاستخدام)، فبيظهر بس في نسخة
-    // متبنية بـ --dart-define=HADR_PREVIEW=true.
-    if (bool.fromEnvironment('HADR_PREVIEW'))
-      Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
+    // حدر: ملف لكل سورة بتوقيت الآيات، وبيشتغل متصل.
+    Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
           style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'youtube.com/@Ahmed24deban'),
   ];
 
