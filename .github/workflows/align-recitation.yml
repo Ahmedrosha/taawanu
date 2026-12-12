@@ -9,6 +9,10 @@ on:
       surahs:
         description: "أرقام السور مفصولة بمسافة"
         required: true
+      method:
+        description: "ctc (مطابقة إجبارية) أو whisper"
+        required: false
+        default: "ctc"
       model:
         description: "موديل Whisper"
         required: false
@@ -23,9 +27,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers==4.46.3 accelerate
+      - run: pip install -q torch torchaudio --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers==4.46.3 accelerate
       - name: Align
         env:
           ALIGN_MODEL: ${{ inputs.model }}
+          ALIGN_METHOD: ${{ inputs.method }}
           ALIGN_OUT: timings.json
         run: python3 tools/align_recitation.py "${{ inputs.base_url }}" ${{ inputs.surahs }}

@@ -130,6 +130,78 @@ def align(surah, path):
     return rows, stats
 
 
+CTC_MODEL = os.environ.get('CTC_MODEL', 'jonatasgrosman/wav2vec2-large-xlsr-53-arabic')
+_ctc = None
+
+
+def load_audio(path):
+    import numpy as np
+    raw = subprocess.check_output(['ffmpeg', '-loglevel', 'error', '-i', path, '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'])
+    return np.frombuffer(raw, dtype=np.float32)
+
+
+def align_ctc(surah, path):
+    """مطابقة إجبارية (CTC forced alignment) على نص المصحف نفسه: كل كلمة لازم تاخد مكان، فمفيش آية بتضيع."""
+    global _ctc
+    import torch, torchaudio
+    from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
+    if _ctc is None:
+        proc = Wav2Vec2Processor.from_pretrained(CTC_MODEL)
+        model = Wav2Vec2ForCTC.from_pretrained(CTC_MODEL).eval()
+        vocab = proc.tokenizer.get_vocab()
+        print('VOCAB', ''.join(sorted(k for k in vocab if len(k) == 1)), flush=True)
+        _ctc = (proc, model, vocab)
+    proc, model, vocab = _ctc
+    audio = load_audio(path)
+    dur = len(audio) / 16000
+    # الإشارة على أجزاء ٢٠ ثانية (عشان الذاكرة)، والاحتمالات بتتلزق ورا بعض.
+    parts = []
+    step = 16000 * 20
+    with torch.inference_mode():
+        for k in range(0, len(audio), step):
+            chunk = audio[k:k + step]
+            if len(chunk) < 400:
+                continue
+            inp = proc(chunk, sampling_rate=16000, return_tensors='pt').input_values
+            parts.append(torch.log_softmax(model(inp).logits[0], dim=-1))
+    em = torch.cat(parts)
+    frame = dur / em.shape[0]
+    ref, n = reference(surah)
+    sep = vocab.get('|')
+    targets, owner = [], []  # owner = رقم الكلمة في ref لكل رمز
+    for wi, (w, _) in enumerate(ref):
+        ids = [vocab[c] for c in w if c in vocab]
+        if not ids:
+            continue
+        if targets and sep is not None:
+            targets.append(sep)
+            owner.append(-1)
+        targets += ids
+        owner += [wi] * len(ids)
+    blank = proc.tokenizer.pad_token_id
+    ali, scores = torchaudio.functional.forced_align(em[None], torch.tensor([targets], dtype=torch.int32), blank=blank)
+    spans = torchaudio.functional.merge_tokens(ali[0], scores[0].exp())
+    word_start = {}
+    for tok, sp in zip(range(len(targets)), spans):
+        wi = owner[tok]
+        if wi >= 0 and wi not in word_start:
+            word_start[wi] = sp.start * frame
+    first = {}
+    for wi, (_, a) in enumerate(ref):
+        if a not in first and wi in word_start:
+            first[a] = word_start[wi]
+    ayah_ids = sorted(first)
+    rows = []
+    for k, a in enumerate(ayah_ids):
+        st = first[a]
+        e = first[ayah_ids[k + 1]] if k + 1 < len(ayah_ids) else dur
+        rows.append([a, int(st * 1000), int(e * 1000)])
+    conf = float(sum(sp.score for sp in spans) / max(len(spans), 1))
+    stats = {'surah': surah, 'ayahs': n, 'duration_s': round(dur, 1), 'timed': f'{len([a for a in ayah_ids if a > 0])}/{n}',
+             'has_basmala': 0 in first, 'mean_token_conf': round(conf, 3), 'first_rows': rows[:4]}
+    return rows, stats
+
+
 def main():
     base = sys.argv[1].rstrip('/')
     surahs = [int(x) for x in sys.argv[2:]]
@@ -140,7 +212,7 @@ def main():
             subprocess.check_call(['curl', '-sSLf', '--retry', '3', '-o', mp3, f'{base}/{s:03d}.mp3'])
             wav = os.path.join(tmp, f'{s:03d}.wav')
             subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ac', '1', '-ar', '16000', wav])
-            rows, st = align(s, wav)
+            rows, st = (align_ctc if os.environ.get('ALIGN_METHOD', 'ctc') == 'ctc' else align)(s, wav)
             out[str(s)] = rows
             stats.append(st)
             print('STATS', json.dumps(st, ensure_ascii=False), flush=True)
