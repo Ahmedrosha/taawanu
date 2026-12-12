@@ -1623,6 +1623,18 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get reciterHadr => _b.reciterHadr;
   @override
+  String reciterSource(String source) => arDigits(_b.reciterSource(source));
+  @override
+  String get creditsTitle => _b.creditsTitle;
+  @override
+  String get creditsSubtitle => _b.creditsSubtitle;
+  @override
+  String get creditsMushaf => _b.creditsMushaf;
+  @override
+  String get creditsAudio => _b.creditsAudio;
+  @override
+  String get creditsHadr => _b.creditsHadr;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

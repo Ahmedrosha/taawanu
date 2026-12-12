@@ -6,6 +6,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../app.dart';
 import '../../l10n/gen/app_localizations.dart';
 import '../../services/reading_time.dart';
+import '../../services/recitation_player.dart';
+import '../../services/tafsir_repository.dart';
 import '../../services/auth_service.dart';
 import '../../services/user_service.dart';
 import '../../theme/app_colors.dart';
@@ -179,6 +181,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     await Prefs.instance.resetTours();
                     messenger.showSnackBar(SnackBar(content: Text(t.replayToursDone)));
                   },
+                ),
+              ),
+              const SizedBox(height: 10),
+              Material(
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: AppColors.border)),
+                child: ListTile(
+                  leading: Icon(Icons.info_outline, color: AppColors.accent),
+                  title: Text(t.creditsTitle, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  subtitle: Text(t.creditsSubtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => showCredits(context),
                 ),
               ),
               const SizedBox(height: 28),
@@ -435,4 +449,42 @@ class _Num extends StatelessWidget {
           Text(label, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
         ],
       );
+}
+
+/// المصادر: المصحف والتلاوات والتفسير، وكل مصدر بيتذكر باسمه.
+void showCredits(BuildContext context) {
+  final t = AppLocalizations.of(context);
+  final ar = Localizations.localeOf(context).languageCode == 'ar';
+  final lines = [
+    t.creditsMushaf,
+    t.creditsAudio,
+    if (RecitationPlayer.reciters.any((r) => r.source == 'midad.com')) t.creditsHadr,
+    for (final x in TafsirRepository.tafsirs) ar ? x.sourceAr : x.sourceEn,
+  ];
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        children: [
+          Text(t.creditsTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+          const SizedBox(height: 10),
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(padding: const EdgeInsets.only(top: 7), child: Icon(Icons.circle, size: 6, color: AppColors.accent)),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(l, style: const TextStyle(height: 1.5))),
+                ],
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

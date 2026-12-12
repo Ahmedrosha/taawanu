@@ -155,7 +155,12 @@ class RecitationBar extends StatelessWidget {
               reciterName(t, r, ar),
               style: const TextStyle(fontSize: 15),
             ),
-            subtitle: r.lowQuality ? Text(t.reciterLowQuality, style: TextStyle(fontSize: 12, color: AppColors.textMuted)) : null,
+            subtitle: r.lowQuality || r.source != null
+                ? Text(
+                    [if (r.source != null) t.reciterSource(r.source!), if (r.lowQuality) t.reciterLowQuality].join(' · '),
+                    style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                  )
+                : null,
             onTap: () async {
               await Prefs.instance.setReciterId(r.id);
               if (context.mounted) Navigator.pop(context, true);

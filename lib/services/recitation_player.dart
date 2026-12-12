@@ -13,7 +13,7 @@ import 'prefs.dart';
 /// قارئ: تلاوة آية بآية من EveryAyah، أو ملف لكل سورة مع توقيت كل آية.
 class Reciter {
   const Reciter(this.id, this.nameAr, this.nameEn, this.folder,
-      {this.style = ReciterStyle.murattal, this.lowQuality = false, this.surahBase});
+      {this.style = ReciterStyle.murattal, this.lowQuality = false, this.surahBase, this.source});
 
   final String id;
   final String nameAr;
@@ -32,6 +32,9 @@ class Reciter {
   final String? surahBase;
 
   bool get bySurah => surahBase != null;
+
+  /// مصدر التسجيل اللي بنذكره تحت اسم القارئ (للتلاوات اللي مش من EveryAyah).
+  final String? source;
 }
 
 enum ReciterStyle { murattal, mujawwad, teaching, hadr }
@@ -101,7 +104,7 @@ class RecitationPlayer extends ChangeNotifier {
     // متبنية بـ --dart-define=HADR_PREVIEW=true.
     if (bool.fromEnvironment('HADR_PREVIEW'))
       Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
-          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528'),
+          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'midad.com'),
   ];
 
   static Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);
