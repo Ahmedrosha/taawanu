@@ -458,7 +458,7 @@ void showCredits(BuildContext context) {
   final lines = [
     t.creditsMushaf,
     t.creditsAudio,
-    if (RecitationPlayer.reciters.any((r) => r.source == 'midad.com')) t.creditsHadr,
+    if (RecitationPlayer.reciters.any((r) => r.id == 'deban_hadr')) t.creditsHadr,
     for (final x in TafsirRepository.tafsirs) ar ? x.sourceAr : x.sourceEn,
   ];
   showModalBottomSheet<void>(

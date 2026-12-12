@@ -104,7 +104,7 @@ class RecitationPlayer extends ChangeNotifier {
     // متبنية بـ --dart-define=HADR_PREVIEW=true.
     if (bool.fromEnvironment('HADR_PREVIEW'))
       Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
-          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'midad.com'),
+          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'youtube.com/@Ahmed24deban'),
   ];
 
   static Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);
