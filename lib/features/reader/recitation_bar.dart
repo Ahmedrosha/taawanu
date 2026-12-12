@@ -76,11 +76,22 @@ class RecitationBar extends StatelessWidget {
             icon: Icon(audio.playing ? Icons.pause : Icons.play_arrow),
           ),
           IconButton(tooltip: t.nextAyah, onPressed: audio.next, icon: const Icon(Icons.skip_next), visualDensity: VisualDensity.compact),
-          ValueListenableBuilder<double?>(
-            valueListenable: audio.downloadProgress,
-            builder: (context, p, _) => p != null
+          ListenableBuilder(
+            listenable: Listenable.merge([audio, audio.downloadProgress]),
+            builder: (context, _) {
+              final p = audio.downloadProgress.value;
+              return p != null
                 ? SizedBox(width: 40, height: 40, child: Padding(padding: const EdgeInsets.all(10), child: CircularProgressIndicator(value: p, strokeWidth: 2.5)))
-                : IconButton(
+                : audio.downloadedNow(ayahs()) == true
+                    // الورد كله متحمّل: علامة صح، والضغط عليها بيفكّر إنه بيشتغل من غير نت.
+                    ? IconButton(
+                        key: downloadKey,
+                        tooltip: t.audioDownloaded,
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.audioDownloaded))),
+                        icon: Icon(Icons.download_done, color: AppColors.statusDone),
+                      )
+                    : IconButton(
                     key: downloadKey,
                     tooltip: t.downloadPortionAudio,
                     visualDensity: VisualDensity.compact,
@@ -90,7 +101,8 @@ class RecitationBar extends StatelessWidget {
                       messenger.showSnackBar(SnackBar(content: Text(ok ? t.audioDownloaded : t.downloadFailed)));
                     },
                     icon: const Icon(Icons.download_for_offline_outlined),
-                  ),
+                  );
+            },
           ),
           IconButton(tooltip: t.stopRecitation, onPressed: audio.stop, icon: const Icon(Icons.close), visualDensity: VisualDensity.compact),
     ];

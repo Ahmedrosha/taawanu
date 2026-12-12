@@ -227,6 +227,8 @@ class RecitationPlayer extends ChangeNotifier {
     if (_active && reciter.id == r.id) await stop();
     final d = await _dir(r);
     if (await d.exists()) await d.delete(recursive: true);
+    _dlCache.clear();
+    notifyListeners();
   }
 
   /// ملف السورة كله (للقرّاء اللي تلاوتهم ملف لكل سورة).
@@ -395,6 +397,24 @@ class RecitationPlayer extends ChangeNotifier {
   final downloadProgress = ValueNotifier<double?>(null);
 
   /// بيحمّل الآيات دي بصوت القارئ الحالي (والبسملة). بيرجع true لو كله اتحمّل.
+  /// الآيات دي متحمّلة كلها؟ (null = لسه بنتأكد). بتتحسب مرة وتتحفظ، ولما تخلص بنبلّغ الشاشة.
+  bool? downloadedNow(List<(int, int)> ayahs) {
+    if (ayahs.isEmpty) return null;
+    final key = '${reciter.id}|${ayahs.first}|${ayahs.last}|${ayahs.length}';
+    if (_dlCache.containsKey(key)) return _dlCache[key];
+    if (_dlChecking.add(key)) {
+      downloadedCount(ayahs).then((n) {
+        _dlChecking.remove(key);
+        _dlCache[key] = n >= ayahs.length;
+        notifyListeners();
+      });
+    }
+    return null;
+  }
+
+  final _dlCache = <String, bool>{};
+  final _dlChecking = <String>{};
+
   Future<bool> download(List<(int, int)> ayahs) async {
     if (downloadProgress.value != null) return false;
     final r = reciter;
@@ -428,6 +448,8 @@ class RecitationPlayer extends ChangeNotifier {
     } finally {
       client.close();
       downloadProgress.value = null;
+      _dlCache.clear();
+      notifyListeners();
     }
     return !failed;
   }
