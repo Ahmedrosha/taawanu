@@ -243,7 +243,7 @@ class RecitationPlayer extends ChangeNotifier {
         final seg = timing[s]?[a];
         if (seg == null) continue;
         // البسملة لو القارئ قراها في أول السورة (متوقّتة كآية ٠).
-        final basmala = a == 1 && s != 1 && s != 9 ? timing[s]?[0] : null;
+        final basmala = (a == 1 && s != 1 && s != 9) ? (timing[s] ?? const {})[0] : null;
         for (var k = 0; k < times; k++) {
           if (basmala != null && k == 0) {
             items.add((s, 0));
