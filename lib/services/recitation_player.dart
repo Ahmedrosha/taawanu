@@ -102,7 +102,7 @@ class RecitationPlayer extends ChangeNotifier {
     Reciter('husary_muallim', 'الحصري المعلّم', 'Al-Husary (teaching)', 'Husary_Muallim_128kbps', style: ReciterStyle.teaching),
     // حدر: ملف لكل سورة بتوقيت الآيات، وبيشتغل متصل.
     Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
-          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'youtube.com/@Ahmed24deban'),
+        style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528', source: 'youtube.com/@Ahmed24deban'),
   ];
 
   static Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);
