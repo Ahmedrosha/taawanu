@@ -1621,6 +1621,8 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get reciterTeaching => _b.reciterTeaching;
   @override
+  String get reciterHadr => _b.reciterHadr;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;
