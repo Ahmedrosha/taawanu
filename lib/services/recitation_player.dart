@@ -28,7 +28,7 @@ class Reciter {
   final bool lowQuality;
 
   /// تلاوة ملف لكل سورة (BASE/001.mp3)، وتوقيت الآيات في assets/timings/[id].json.
-  /// كل آية بتتشغل كجزء من ملف سورتها، فالتنوير والتكرار والوقوف آخر الربع شغالين زي الباقي.
+  /// بتتشغل متصلة من غير تقطيع (قطعة واحدة لكل سورة جوه الورد)، والتوقيت للتنوير بس.
   final String? surahBase;
 
   bool get bySurah => surahBase != null;
@@ -40,6 +40,15 @@ enum ReciterStyle { murattal, mujawwad, teaching, hadr }
 class RecitationPlayer extends ChangeNotifier {
   RecitationPlayer._() {
     _player.currentIndexStream.listen((_) => notifyListeners());
+    // التلاوة المتصلة: الآية بتتغير من غير ما العنصر يتغير، فبنتابع الموضع.
+    _player.positionStream.listen((_) {
+      if (_segs.isEmpty) return;
+      final key = _locate();
+      if (key?.$1 != _lastKey?.$1 || key?.$2 != _lastKey?.$2) {
+        _lastKey = key;
+        notifyListeners();
+      }
+    });
     // مدة الآية بتتعرف بعد ما تتحمّل (النص المتصل بيتحرك على قدها).
     _player.durationStream.listen((_) => notifyListeners());
     _player.playerStateStream.listen((s) {
@@ -101,6 +110,28 @@ class RecitationPlayer extends ChangeNotifier {
 
   /// كل عنصر في قايمة التشغيل: (سورة، آية). الآية ٠ = البسملة قبل أول السورة.
   List<(int, int)> _items = const [];
+
+  /// التلاوة المتصلة (حدر): لكل عنصر في قايمة التشغيل: السورة، وبداية القطعة في الملف،
+  /// والآيات اللي جواها بتوقيتها في الملف (الآية ٠ = البسملة). فاضية لباقي القرّاء.
+  List<_Seg> _segs = const [];
+  (int, _SegAyah)? _lastKey;
+
+  /// العنصر الحالي، والآية اللي بتتقري جواه دلوقتي (في التلاوة المتصلة).
+  (int, _SegAyah)? _locate() {
+    final i = _player.currentIndex;
+    if (!_active || i == null || i >= _segs.length) return null;
+    final seg = _segs[i];
+    final at = seg.clipStart + _player.position.inMilliseconds;
+    var cur = seg.ayahs.first;
+    for (final x in seg.ayahs) {
+      if (x.start <= at) {
+        cur = x;
+      } else {
+        break;
+      }
+    }
+    return (i, cur);
+  }
   bool _active = false;
 
   Reciter get reciter => reciterById(Prefs.instance.reciterId);
@@ -128,11 +159,22 @@ class RecitationPlayer extends ChangeNotifier {
   bool get playing => _player.playing;
 
   /// موضع الصوت في الآية الحالية، ومدتها (لو اتعرفت).
-  Duration get position => _player.position;
-  Duration? get duration => _player.duration;
+  Duration get position {
+    final k = _segs.isEmpty ? null : _locate();
+    if (k == null) return _player.position;
+    final p = _segs[k.$1].clipStart + _player.position.inMilliseconds - k.$2.start;
+    return Duration(milliseconds: p < 0 ? 0 : p);
+  }
+
+  Duration? get duration {
+    final k = _segs.isEmpty ? null : _locate();
+    if (k == null) return _player.duration;
+    return Duration(milliseconds: k.$2.end - k.$2.start);
+  }
 
   /// بيقرا البسملة دلوقتي (قبل أول آية في السورة).
   bool get onBasmala {
+    if (_segs.isNotEmpty) return _locate()?.$2.ayah == 0;
     final i = _player.currentIndex;
     return _active && i != null && i < _items.length && _items[i].$2 == 0;
   }
@@ -142,14 +184,20 @@ class RecitationPlayer extends ChangeNotifier {
 
   /// الوقت الباقي من الآية الحالية (null لو مدتها لسه مش معروفة).
   Duration? get remaining {
-    final d = _player.duration;
+    final d = duration;
     if (!_active || d == null) return null;
-    final left = (d - _player.position) * (1 / speed);
+    final left = (d - position) * (1 / speed);
     return left.isNegative ? Duration.zero : left;
   }
 
   /// الآية اللي بتتقري دلوقتي (البسملة بتتحسب على أول آية في السورة).
   (int, int)? get current {
+    if (_segs.isNotEmpty) {
+      final k = _locate();
+      if (k == null) return null;
+      final a = k.$2.ayah;
+      return (_segs[k.$1].surah, a == 0 ? 1 : a);
+    }
     final i = _player.currentIndex;
     if (!_active || i == null || i >= _items.length) return null;
     final (s, a) = _items[i];
@@ -204,11 +252,14 @@ class RecitationPlayer extends ChangeNotifier {
   /// بيشغّل الآيات دي بالترتيب (لحد آخر الربع اللي عليه، القارئ هو اللي بيحدد).
   Future<void> play(List<(int, int)> ayahs, {required String Function(int surah, int ayah) title}) async {
     if (ayahs.isEmpty) return;
-    final (items, sources) = await _build(ayahs, title);
+    final (items, sources, segs) = await _build(ayahs, title);
     _items = items;
+    _segs = segs;
+    _lastKey = null;
     _active = true;
     _waiting = false;
-    await _player.setLoopMode(repeat == 0 ? LoopMode.one : LoopMode.off);
+    // التلاوة المتصلة مفيهاش تكرار آية: "لحد ما يوقّف" = الورد كله من الأول.
+    await _player.setLoopMode(repeat == 0 ? (segs.isEmpty ? LoopMode.one : LoopMode.all) : LoopMode.off);
     await _player.setSpeed(speed);
     await _player.setAudioSources(sources, initialIndex: 0, initialPosition: Duration.zero);
     notifyListeners();
@@ -219,9 +270,10 @@ class RecitationPlayer extends ChangeNotifier {
   /// لو التلاوة كانت واقفة مستنية آخر الربع، بتكمّل من أول الآيات الجديدة.
   Future<void> extend(List<(int, int)> ayahs, {required String Function(int surah, int ayah) title}) async {
     if (!_active || ayahs.isEmpty) return;
-    final (items, sources) = await _build(ayahs, title);
+    final (items, sources, segs) = await _build(ayahs, title);
     final firstNew = _items.length;
     _items = [..._items, ...items];
+    if (segs.isNotEmpty) _segs = [..._segs, ...segs];
     await _player.addAudioSources(sources);
     if (_waiting) {
       _waiting = false;
@@ -231,29 +283,40 @@ class RecitationPlayer extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<(List<(int, int)>, List<AudioSource>)> _build(List<(int, int)> ayahs, String Function(int, int) title) async {
+  Future<(List<(int, int)>, List<AudioSource>, List<_Seg>)> _build(List<(int, int)> ayahs, String Function(int, int) title) async {
     final r = reciter;
     final dir = await _dir(r);
     final times = repeat == 0 ? 1 : repeat;
     final items = <(int, int)>[];
     final sources = <AudioSource>[];
     if (r.bySurah) {
+      // قطعة واحدة متصلة لكل سورة: من أول آية مطلوبة (أو البسملة قبلها) لآخر آية.
       final timing = await _timingsOf(r);
-      for (final (s, a) in ayahs) {
-        final seg = timing[s]?[a];
-        if (seg == null) continue;
-        // البسملة لو القارئ قراها في أول السورة (متوقّتة كآية ٠).
-        final basmala = (a == 1 && s != 1 && s != 9) ? (timing[s] ?? const {})[0] : null;
-        for (var k = 0; k < times; k++) {
-          if (basmala != null && k == 0) {
-            items.add((s, 0));
-            sources.add(await _clip(dir, r, s, basmala));
+      final segs = <_Seg>[];
+      var k = 0;
+      while (k < ayahs.length) {
+        final s = ayahs[k].$1;
+        final t = timing[s] ?? const <int, (int, int)>{};
+        final parts = <_SegAyah>[];
+        while (k < ayahs.length && ayahs[k].$1 == s) {
+          final a = ayahs[k].$2;
+          final seg = t[a];
+          if (seg != null) {
+            if (parts.isEmpty && a == 1 && s != 1 && s != 9) {
+              final b = t[0];
+              if (b != null) parts.add(_SegAyah(0, b.$1, b.$2));
+            }
+            parts.add(_SegAyah(a, seg.$1, seg.$2));
           }
-          items.add((s, a));
-          sources.add(await _clip(dir, r, s, seg));
+          k++;
         }
+        if (parts.isEmpty) continue;
+        final seg = _Seg(s, parts.first.start, parts);
+        segs.add(seg);
+        items.add((s, parts.first.ayah));
+        sources.add(await _clip(dir, r, s, (parts.first.start, parts.last.end)));
       }
-      return (items, sources);
+      return (items, sources, segs);
     }
     for (final (s, a) in ayahs) {
       // البسملة قبل أول آية في كل سورة (غير الفاتحة والتوبة).
@@ -267,7 +330,7 @@ class RecitationPlayer extends ChangeNotifier {
         sources.add(await _source(dir, r, s, a, title(s, a)));
       }
     }
-    return (items, sources);
+    return (items, sources, const <_Seg>[]);
   }
 
   Future<AudioSource> _source(Directory dir, Reciter r, int s, int a, String title) async {
@@ -289,16 +352,39 @@ class RecitationPlayer extends ChangeNotifier {
 
   Future<void> stop() async {
     _active = false;
+    _segs = const [];
     _waiting = false;
     await _player.stop();
     notifyListeners();
   }
 
   Future<void> next() async {
+    final k = _segs.isEmpty ? null : _locate();
+    if (k != null) {
+      // التلاوة المتصلة: أول الآية اللي بعدها في نفس القطعة.
+      final seg = _segs[k.$1];
+      final i = seg.ayahs.indexOf(k.$2);
+      if (i + 1 < seg.ayahs.length) {
+        await _player.seek(Duration(milliseconds: seg.ayahs[i + 1].start - seg.clipStart));
+        return;
+      }
+    }
     if (_player.hasNext) await _player.seekToNext();
   }
 
   Future<void> previous() async {
+    final k = _segs.isEmpty ? null : _locate();
+    if (k != null) {
+      // في أول الآية (أقل من ثانية ونص): الآية اللي قبلها، وإلا أول الآية دي.
+      final seg = _segs[k.$1];
+      final i = seg.ayahs.indexOf(k.$2);
+      final into = seg.clipStart + _player.position.inMilliseconds - k.$2.start;
+      final target = into > 1500 || i == 0 ? (into > 1500 ? k.$2 : null) : seg.ayahs[i - 1];
+      if (target != null) {
+        await _player.seek(Duration(milliseconds: target.start - seg.clipStart));
+        return;
+      }
+    }
     if (_player.hasPrevious) await _player.seekToPrevious();
   }
 
@@ -354,4 +440,22 @@ class RecitationPlayer extends ChangeNotifier {
     }
     return n;
   }
+}
+
+/// قطعة متصلة من ملف سورة في التلاوة المتصلة.
+class _Seg {
+  const _Seg(this.surah, this.clipStart, this.ayahs);
+  final int surah;
+
+  /// بداية القطعة في الملف (ms): موضع التشغيل صفر = الوقت ده في الملف.
+  final int clipStart;
+  final List<_SegAyah> ayahs;
+}
+
+/// آية جوه القطعة بوقتها في الملف (ms). الآية ٠ = البسملة.
+class _SegAyah {
+  const _SegAyah(this.ayah, this.start, this.end);
+  final int ayah;
+  final int start;
+  final int end;
 }
