@@ -195,8 +195,8 @@ def _emissions(path, proc, model):
 
 
 def _force(surah, em, dur, vocab, proc, basmala):
-    """المطابقة الإجبارية. السور الطويلة بتتعمل على دفعات (كام كلمة في المرة) عشان الذاكرة:
-    كل دفعة بنقبل منها الكلمات إلا آخر شوية، ونكمّل من أول كلمة ما اتقبلتش."""
+    """المطابقة الإجبارية. السور الطويلة بتتعمل على دفعات عشان الذاكرة: كل دفعة فيها ١٨٠ كلمة،
+    بنقبل أول ١٠٠ بس (آخر الدفعة ممكن يتمط)، ونكمّل من أول كلمة ما اتقبلتش."""
     import torch, torchaudio
     T = em.shape[0]
     frame = dur / T
@@ -211,11 +211,11 @@ def _force(surah, em, dur, vocab, proc, basmala):
     total_tok = sum(len(x) + 1 for _, x in words)
     per_tok = T / max(total_tok, 1)
     word_start, word_score = {}, []
-    BLOCK, KEEP_BACK = 120, 15
+    BLOCK, EXTRA = 100, 80
     pos, start = 0, 0
     while pos < len(words):
-        last = pos + BLOCK >= len(words)
-        block = words[pos:] if last else words[pos:pos + BLOCK]
+        last = pos + BLOCK + EXTRA >= len(words)
+        block = words[pos:] if last else words[pos:pos + BLOCK + EXTRA]
         targets, owner = [], []
         for k, (wi, ids) in enumerate(block):
             if targets and sep is not None:
@@ -223,7 +223,7 @@ def _force(surah, em, dur, vocab, proc, basmala):
                 owner.append(-1)
             targets += ids
             owner += [k] * len(ids)
-        win = T - start if last else min(T - start, int(len(targets) * per_tok * 1.8) + 400)
+        win = T - start if last else min(T - start, int(len(targets) * per_tok * 1.15) + 200)
         if win < len(targets):
             win = T - start
         seg = em[start:start + win]
@@ -236,7 +236,7 @@ def _force(surah, em, dur, vocab, proc, basmala):
                 continue
             bstart.setdefault(k, start + sp.start)
             bscore.setdefault(k, []).append(float(sp.score))
-        accept = len(block) if last else len(block) - KEEP_BACK
+        accept = len(block) if last else BLOCK
         for k in range(accept):
             word_start[block[k][0]] = bstart[k] * frame
             word_score.extend(bscore[k])
