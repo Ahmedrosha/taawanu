@@ -10,11 +10,12 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null && pip install -q numpy
       - name: Probe
         env:
           URLS: ${{ inputs.urls }}
         run: |
+          set +e
           IFS='|' read -ra LIST <<< "$URLS"
           n=0
           for u in "${LIST[@]}"; do
@@ -31,5 +32,5 @@ jobs:
           s=np.abs(np.fft.rfft(x[:k*n].reshape(k,n)*np.hanning(n),axis=1)).mean(0)
           db=20*np.log10(s/s.max()+1e-12);fr=np.fft.rfftfreq(n,1/44100)
           print('PROBE $n cutoff_hz(-60dB)=',int(fr[np.where(db>-60)[0].max()]))
-          "
+          " || true
           done
