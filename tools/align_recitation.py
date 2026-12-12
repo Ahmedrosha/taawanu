@@ -30,11 +30,11 @@ def words_of(text):
     return [w for w in (letters(x) for x in text.split()) if w]
 
 
-def reference(surah):
+def reference(surah, basmala=True):
     """كلمات السورة بالترتيب، ولكل كلمة رقم آيتها (٠ = البسملة)."""
     ayahs = QURAN['surahs'][surah - 1]
     ref = []
-    if surah not in (1, 9):
+    if basmala and surah not in (1, 9):
         ref += [(w, 0) for w in words_of(QURAN['basmala'])]
     for i, a in enumerate(ayahs, 1):
         ref += [(w, i) for w in words_of(a)]
@@ -141,6 +141,22 @@ def load_audio(path):
 
 
 def align_ctc(surah, path):
+    """بالبسملة ومن غيرها، وبناخد الأوضح (القارئ ساعات مبيقراش البسملة في أول السورة)."""
+    rows, st = _align_ctc(surah, path, True)
+    if surah in (1, 9):
+        return rows, st
+    rows2, st2 = _align_ctc(surah, path, False)
+    st['conf_without_basmala'] = st2['mean_token_conf']
+    if st2['mean_token_conf'] > st['mean_token_conf']:
+        st2['conf_with_basmala'] = st['mean_token_conf']
+        return rows2, st2
+    return rows, st
+
+
+_em_cache = {}
+
+
+def _align_ctc(surah, path, basmala):
     """مطابقة إجبارية (CTC forced alignment) على نص المصحف نفسه: كل كلمة لازم تاخد مكان، فمفيش آية بتضيع."""
     global _ctc
     import torch, torchaudio
@@ -152,6 +168,17 @@ def align_ctc(surah, path):
         print('VOCAB', ''.join(sorted(k for k in vocab if len(k) == 1)), flush=True)
         _ctc = (proc, model, vocab)
     proc, model, vocab = _ctc
+    if path in _em_cache:
+        em, dur = _em_cache[path]
+    else:
+        em, dur = _emissions(path, proc, model)
+        _em_cache.clear()
+        _em_cache[path] = (em, dur)
+    return _force(surah, em, dur, vocab, proc, basmala)
+
+
+def _emissions(path, proc, model):
+    import torch
     audio = load_audio(path)
     dur = len(audio) / 16000
     # الإشارة على أجزاء ٢٠ ثانية (عشان الذاكرة)، والاحتمالات بتتلزق ورا بعض.
@@ -164,9 +191,13 @@ def align_ctc(surah, path):
                 continue
             inp = proc(chunk, sampling_rate=16000, return_tensors='pt').input_values
             parts.append(torch.log_softmax(model(inp).logits[0], dim=-1))
-    em = torch.cat(parts)
+    return torch.cat(parts), dur
+
+
+def _force(surah, em, dur, vocab, proc, basmala):
+    import torch, torchaudio
     frame = dur / em.shape[0]
-    ref, n = reference(surah)
+    ref, n = reference(surah, basmala)
     sep = vocab.get('|')
     targets, owner = [], []  # owner = رقم الكلمة في ref لكل رمز
     for wi, (w, _) in enumerate(ref):
