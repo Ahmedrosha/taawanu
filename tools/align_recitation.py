@@ -1,0 +1,147 @@
+"""توقيت الآيات في تلاوة متسجلة سورة سورة (ملف لكل سورة).
+
+بيحوّل التلاوة لنص بموديل Whisper متدرّب على القرآن (بتوقيت لكل كلمة)، وبعدين يطابق الحروف
+على نص المصحف عشان يعرف كل آية بتبدأ إمتى. الناتج: لكل سورة [[آية، بداية ms، نهاية ms], ...]
+والآية ٠ = البسملة قبل أول السورة (لو القارئ قراها).
+
+python3 tools/align_recitation.py BASE_URL 1 97 112   (BASE_URL/001.mp3 ...)
+"""
+import difflib, json, os, re, subprocess, sys, tempfile, unicodedata
+
+MODEL = os.environ.get('ALIGN_MODEL', 'tarteel-ai/whisper-base-ar-quran')
+
+QURAN = json.load(open(os.path.join(os.path.dirname(__file__), '..', 'assets', 'quran', 'quran.json')))
+
+_MAP = {'ٱ': 'ا', 'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي', 'ی': 'ي', 'ئ': 'ي', 'ؤ': 'و', 'ة': 'ه', 'ک': 'ك', 'ۀ': 'ه'}
+
+
+def letters(text):
+    """الحروف بس (من غير تشكيل ولا علامات وقف)، بشكل موحّد عشان المطابقة."""
+    out = []
+    for ch in text:
+        ch = _MAP.get(ch, ch)
+        if 'ء' <= ch <= 'ي' and ch != 'ـ':
+            out.append(ch)
+    s = ''.join(out)
+    return s.replace('ء', '')
+
+
+def words_of(text):
+    return [w for w in (letters(x) for x in text.split()) if w]
+
+
+def reference(surah):
+    """كلمات السورة بالترتيب، ولكل كلمة رقم آيتها (٠ = البسملة)."""
+    ayahs = QURAN['surahs'][surah - 1]
+    ref = []
+    if surah not in (1, 9):
+        ref += [(w, 0) for w in words_of(QURAN['basmala'])]
+    for i, a in enumerate(ayahs, 1):
+        ref += [(w, i) for w in words_of(a)]
+    return ref, len(ayahs)
+
+
+_pipe = None
+
+
+def transcribe(path):
+    global _pipe
+    if _pipe is None:
+        from transformers import pipeline
+        _pipe = pipeline('automatic-speech-recognition', model=MODEL, chunk_length_s=30, stride_length_s=5, device='cpu')
+    res = _pipe(path, return_timestamps='word', generate_kwargs={'language': 'arabic', 'task': 'transcribe'})
+    out = []
+    for c in res.get('chunks', []):
+        t0, t1 = c['timestamp']
+        if t0 is None:
+            continue
+        if t1 is None:
+            t1 = t0 + 0.3
+        for w in words_of(c['text']):
+            out.append((w, t0, t1))
+    return out
+
+
+def align(surah, path):
+    ref, n = reference(surah)
+    hyp = transcribe(path)
+    # حرف بحرف: كل حرف في النص المتعرّف عليه بوقت (موزّع على طول الكلمة).
+    hchars, htimes = [], []
+    for w, t0, t1 in hyp:
+        for k, ch in enumerate(w):
+            hchars.append(ch)
+            htimes.append(t0 + (t1 - t0) * k / max(len(w), 1))
+    rchars, rayah = [], []
+    for w, a in ref:
+        for ch in w:
+            rchars.append(ch)
+            rayah.append(a)
+    sm = difflib.SequenceMatcher(None, ''.join(rchars), ''.join(hchars), autojunk=False)
+    rtime = [None] * len(rchars)
+    matched = 0
+    for b in sm.get_matching_blocks():
+        for k in range(b.size):
+            rtime[b.a + k] = htimes[b.b + k]
+        matched += b.size
+    # بداية كل آية = وقت أول حرف متطابق فيها (أو تقدير بين اللي قبلها واللي بعدها).
+    first = {}
+    for i, a in enumerate(rayah):
+        if a not in first:
+            first[a] = i
+    starts = {}
+    for a, i in first.items():
+        j = i
+        while j < len(rchars) and rayah[j] == a and rtime[j] is None:
+            j += 1
+        if j < len(rchars) and rayah[j] == a:
+            # نرجع بالوقت على قد الحروف اللي اتفوّتت في أول الآية.
+            starts[a] = max(0.0, rtime[j] - 0.06 * (j - i))
+    ayah_ids = sorted(first)
+    # الآيات اللي ملهاش ولا حرف متطابق: بالنسبة بين جيرانها.
+    for idx, a in enumerate(ayah_ids):
+        if a in starts:
+            continue
+        prev = next((starts[b] for b in reversed(ayah_ids[:idx]) if b in starts), 0.0)
+        nxt = next((starts[b] for b in ayah_ids[idx + 1:] if b in starts), None)
+        starts[a] = prev if nxt is None else (prev + nxt) / 2
+    dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path]).strip())
+    seq = [(a, starts[a]) for a in ayah_ids]
+    # البداية لازم تزيد دايمًا.
+    for k in range(1, len(seq)):
+        if seq[k][1] <= seq[k - 1][1]:
+            seq[k] = (seq[k][0], seq[k - 1][1] + 0.2)
+    rows = []
+    for k, (a, s) in enumerate(seq):
+        e = seq[k + 1][1] if k + 1 < len(seq) else dur
+        rows.append([a, int(s * 1000), int(e * 1000)])
+    direct = sum(1 for a in ayah_ids if any(rayah[i] == a and rtime[i] is not None for i in range(first[a], min(first[a] + 3, len(rchars)))))
+    stats = {
+        'surah': surah, 'ayahs': n, 'duration_s': round(dur, 1),
+        'char_match': round(matched / max(len(rchars), 1), 3),
+        'ayah_starts_matched': f'{direct}/{len(ayah_ids)}',
+        'has_basmala': 0 in first and 0 in starts and rtime[first[0]] is not None,
+    }
+    return rows, stats
+
+
+def main():
+    base = sys.argv[1].rstrip('/')
+    surahs = [int(x) for x in sys.argv[2:]]
+    out, stats = {}, []
+    with tempfile.TemporaryDirectory() as tmp:
+        for s in surahs:
+            mp3 = os.path.join(tmp, f'{s:03d}.mp3')
+            subprocess.check_call(['curl', '-sSLf', '--retry', '3', '-o', mp3, f'{base}/{s:03d}.mp3'])
+            wav = os.path.join(tmp, f'{s:03d}.wav')
+            subprocess.check_call(['ffmpeg', '-loglevel', 'error', '-y', '-i', mp3, '-ac', '1', '-ar', '16000', wav])
+            rows, st = align(s, wav)
+            out[str(s)] = rows
+            stats.append(st)
+            print('STATS', json.dumps(st, ensure_ascii=False), flush=True)
+    path = os.environ.get('ALIGN_OUT', 'timings.json')
+    json.dump(out, open(path, 'w'), separators=(',', ':'))
+    print('TIMINGS', json.dumps(out, separators=(',', ':')))
+
+
+if __name__ == '__main__':
+    main()

@@ -1,0 +1,31 @@
+name: Align recitation
+# يدوي: توقيت الآيات لتلاوة متسجلة ملف لكل سورة (للتجربة والمراجعة). مفيش رفع لأي حاجة.
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: "رابط مجلد الملفات (BASE/001.mp3)"
+        required: true
+      surahs:
+        description: "أرقام السور مفصولة بمسافة"
+        required: true
+      model:
+        description: "موديل Whisper"
+        required: false
+        default: "tarteel-ai/whisper-base-ar-quran"
+jobs:
+  align:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - run: pip install -q torch --index-url https://download.pytorch.org/whl/cpu && pip install -q transformers==4.46.3 accelerate
+      - name: Align
+        env:
+          ALIGN_MODEL: ${{ inputs.model }}
+          ALIGN_OUT: timings.json
+        run: python3 tools/align_recitation.py "${{ inputs.base_url }}" ${{ inputs.surahs }}
