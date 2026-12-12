@@ -25,6 +25,24 @@ def check(folder):
     missing = [u.rsplit('/', 1)[1][:-4] for u, r in zip(urls, res) if not r]
     return folder, missing
 
+if sys.argv[1:2] == ['--list']:
+    # قايمة التلاوات على everyayah اللي اسمها فيه الكلمة دي (مثلًا --list hadr).
+    import re
+    word = (sys.argv[2] if len(sys.argv) > 2 else '').lower()
+    for src in ('https://everyayah.com/data/recitations.js', 'https://everyayah.com/data/'):
+        try:
+            req = urllib.request.Request(src, headers={'User-Agent': 'Mozilla/5.0'})
+            txt = urllib.request.urlopen(req, timeout=30).read().decode('utf-8', 'replace')
+        except Exception as e:
+            print(src, 'failed', e)
+            continue
+        names = sorted(set(re.findall(r'[A-Za-z0-9_\-]*' + re.escape(word) + r'[A-Za-z0-9_\-]*', txt, re.I))) if word else []
+        print(src, len(txt), 'bytes:', ' '.join(names))
+        for line in txt.splitlines():
+            if word and word in line.lower():
+                print('  ', line.strip()[:200])
+    sys.exit(0)
+
 for folder in sys.argv[1:]:
     f, missing = check(folder)
     if missing is None:
