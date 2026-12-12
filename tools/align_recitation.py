@@ -47,12 +47,14 @@ _pipe = None
 def transcribe(path):
     global _pipe
     if _pipe is None:
-        from transformers import pipeline
-        _pipe = pipeline('automatic-speech-recognition', model=MODEL, chunk_length_s=30, stride_length_s=5, device='cpu')
+        from transformers import GenerationConfig, WhisperForConditionalGeneration, WhisperProcessor, pipeline
         # الموديلات المتدرّبة على القرآن ساعات ناقصها إعدادات التوقيت: بناخدها من Whisper الأصلي بنفس الحجم.
-        from transformers import GenerationConfig
         size = next((x for x in ('tiny', 'base', 'small', 'medium', 'large-v3', 'large') if x in MODEL.split('/')[-1]), 'base')
-        _pipe.model.generation_config = GenerationConfig.from_pretrained(f'openai/whisper-{size}')
+        model = WhisperForConditionalGeneration.from_pretrained(MODEL)
+        model.generation_config = GenerationConfig.from_pretrained(f'openai/whisper-{size}')
+        proc = WhisperProcessor.from_pretrained(MODEL)
+        _pipe = pipeline('automatic-speech-recognition', model=model, tokenizer=proc.tokenizer, feature_extractor=proc.feature_extractor,
+                         chunk_length_s=30, stride_length_s=5, device='cpu')
     res = _pipe(path, return_timestamps='word', generate_kwargs={'language': 'arabic', 'task': 'transcribe'})
     out = []
     for c in res.get('chunks', []):
