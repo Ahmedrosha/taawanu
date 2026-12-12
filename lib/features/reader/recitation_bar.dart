@@ -179,8 +179,10 @@ class RecitationBar extends StatelessWidget {
                 (ReciterStyle.murattal, t.reciterMurattal),
                 (ReciterStyle.mujawwad, t.reciterMujawwad),
                 (ReciterStyle.teaching, t.reciterTeaching),
+                (ReciterStyle.hadr, t.reciterHadr),
               ]) ...[
-                Padding(
+                if (RecitationPlayer.reciters.any((r) => r.style == style && r.id != audio.reciter.id))
+                  Padding(
                   padding: const EdgeInsets.only(top: 12, bottom: 2),
                   child: Text(label, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: AppColors.accent)),
                 ),
@@ -219,5 +221,9 @@ class RecitationBar extends StatelessWidget {
 /// اسم القارئ، و"مجوّد" جنبه عشان ما يتلخبطش مع تلاوته المرتّلة.
 String reciterName(AppLocalizations t, Reciter r, bool ar) {
   final n = ar ? r.nameAr : r.nameEn;
-  return r.style == ReciterStyle.mujawwad ? '$n · ${t.reciterMujawwad}' : n;
+  return switch (r.style) {
+    ReciterStyle.mujawwad => '$n · ${t.reciterMujawwad}',
+    ReciterStyle.hadr => '$n · ${t.reciterHadr}',
+    _ => n,
+  };
 }

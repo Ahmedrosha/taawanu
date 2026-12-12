@@ -1,15 +1,19 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'prefs.dart';
 
-/// قارئ: تلاوة آية بآية من EveryAyah.
+/// قارئ: تلاوة آية بآية من EveryAyah، أو ملف لكل سورة مع توقيت كل آية.
 class Reciter {
-  const Reciter(this.id, this.nameAr, this.nameEn, this.folder, {this.style = ReciterStyle.murattal, this.lowQuality = false});
+  const Reciter(this.id, this.nameAr, this.nameEn, this.folder,
+      {this.style = ReciterStyle.murattal, this.lowQuality = false, this.surahBase});
 
   final String id;
   final String nameAr;
@@ -22,9 +26,15 @@ class Reciter {
 
   /// تسجيل بجودة أقل (أقل من 64kbps).
   final bool lowQuality;
+
+  /// تلاوة ملف لكل سورة (BASE/001.mp3)، وتوقيت الآيات في assets/timings/[id].json.
+  /// كل آية بتتشغل كجزء من ملف سورتها، فالتنوير والتكرار والوقوف آخر الربع شغالين زي الباقي.
+  final String? surahBase;
+
+  bool get bySurah => surahBase != null;
 }
 
-enum ReciterStyle { murattal, mujawwad, teaching }
+enum ReciterStyle { murattal, mujawwad, teaching, hadr }
 
 /// تشغيل التلاوة آية آية: الآية الحالية، والتكرار، وتحميل الورد للتشغيل من غير نت.
 class RecitationPlayer extends ChangeNotifier {
@@ -78,6 +88,11 @@ class RecitationPlayer extends ChangeNotifier {
     Reciter('minshawi_mujawwad', 'محمد صديق المنشاوي', 'Mohamed Al-Minshawi', 'Minshawy_Mujawwad_192kbps', style: ReciterStyle.mujawwad),
     Reciter('abdulbasit_mujawwad', 'عبد الباسط عبد الصمد', 'Abdul Basit', 'Abdul_Basit_Mujawwad_128kbps', style: ReciterStyle.mujawwad),
     Reciter('husary_muallim', 'الحصري المعلّم', 'Al-Husary (teaching)', 'Husary_Muallim_128kbps', style: ReciterStyle.teaching),
+    // حدر: ملف لكل سورة بتوقيت الآيات. لسه في التجربة (مستني إذن الاستخدام)، فبيظهر بس في نسخة
+    // متبنية بـ --dart-define=HADR_PREVIEW=true.
+    if (bool.fromEnvironment('HADR_PREVIEW'))
+      Reciter('deban_hadr', 'أحمد ديبان', 'Ahmed Deban', 'deban_hadr',
+          style: ReciterStyle.hadr, surahBase: 'https://archive.org/download/Z02_20190528'),
   ];
 
   static Reciter reciterById(String id) => reciters.firstWhere((r) => r.id == id, orElse: () => reciters.first);
@@ -165,6 +180,24 @@ class RecitationPlayer extends ChangeNotifier {
     if (await d.exists()) await d.delete(recursive: true);
   }
 
+  /// ملف السورة كله (للقرّاء اللي تلاوتهم ملف لكل سورة).
+  String _surahFile(int s) => 'surah_${s.toString().padLeft(3, '0')}.mp3';
+  String _surahUrl(Reciter r, int s) => '${r.surahBase}/${s.toString().padLeft(3, '0')}.mp3';
+
+  /// توقيت الآيات: سورة ← آية ← (بداية، نهاية) بالمللي ثانية. الآية ٠ = البسملة.
+  final _timings = <String, Map<int, Map<int, (int, int)>>>{};
+
+  Future<Map<int, Map<int, (int, int)>>> _timingsOf(Reciter r) async {
+    final cached = _timings[r.id];
+    if (cached != null) return cached;
+    final raw = jsonDecode(await rootBundle.loadString('assets/timings/${r.id}.json')) as Map<String, dynamic>;
+    final out = <int, Map<int, (int, int)>>{};
+    raw.forEach((k, v) {
+      out[int.parse(k)] = {for (final row in (v as List)) (row[0] as num).toInt(): ((row[1] as num).toInt(), (row[2] as num).toInt())};
+    });
+    return _timings[r.id] = out;
+  }
+
   Future<Directory> _dir(Reciter r) async =>
       Directory('${(await getApplicationSupportDirectory()).path}/audio/${r.folder}');
 
@@ -204,6 +237,24 @@ class RecitationPlayer extends ChangeNotifier {
     final times = repeat == 0 ? 1 : repeat;
     final items = <(int, int)>[];
     final sources = <AudioSource>[];
+    if (r.bySurah) {
+      final timing = await _timingsOf(r);
+      for (final (s, a) in ayahs) {
+        final seg = timing[s]?[a];
+        if (seg == null) continue;
+        // البسملة لو القارئ قراها في أول السورة (متوقّتة كآية ٠).
+        final basmala = a == 1 && s != 1 && s != 9 ? timing[s]?[0] : null;
+        for (var k = 0; k < times; k++) {
+          if (basmala != null && k == 0) {
+            items.add((s, 0));
+            sources.add(await _clip(dir, r, s, basmala));
+          }
+          items.add((s, a));
+          sources.add(await _clip(dir, r, s, seg));
+        }
+      }
+      return (items, sources);
+    }
     for (final (s, a) in ayahs) {
       // البسملة قبل أول آية في كل سورة (غير الفاتحة والتوبة).
       final withBasmala = a == 1 && s != 1 && s != 9;
@@ -224,6 +275,13 @@ class RecitationPlayer extends ChangeNotifier {
     final local = File('${dir.path}/$name');
     if (await local.exists()) return AudioSource.file(local.path);
     return AudioSource.uri(Uri.parse('$_base/${r.folder}/$name'));
+  }
+
+  /// آية من ملف السورة: نفس الملف (متحمّل أو من النت)، من بدايتها لنهايتها.
+  Future<AudioSource> _clip(Directory dir, Reciter r, int s, (int, int) seg) async {
+    final local = File('${dir.path}/${_surahFile(s)}');
+    final child = await local.exists() ? AudioSource.file(local.path) : AudioSource.uri(Uri.parse(_surahUrl(r, s)));
+    return ClippingAudioSource(child: child, start: Duration(milliseconds: seg.$1), end: Duration(milliseconds: seg.$2));
   }
 
   Future<void> pause() => _player.pause();
@@ -254,16 +312,19 @@ class RecitationPlayer extends ChangeNotifier {
     final r = reciter;
     final dir = await _dir(r);
     await dir.create(recursive: true);
-    final files = <(int, int)>{(1, 1), ...ayahs}.toList();
+    // ملف لكل سورة: بنحمّل السور اللي فيها الآيات دي. غير كده: كل آية والبسملة.
+    final files = r.bySurah
+        ? [for (final s in {for (final (s, _) in ayahs) s}) (_surahFile(s), _surahUrl(r, s))]
+        : [for (final (s, a) in <(int, int)>{(1, 1), ...ayahs}) (_file(s, a), '$_base/${r.folder}/${_file(s, a)}')];
     var done = 0, failed = false;
     downloadProgress.value = 0;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {
-      for (final (s, a) in files) {
-        final f = File('${dir.path}/${_file(s, a)}');
+      for (final (name, url) in files) {
+        final f = File('${dir.path}/$name');
         if (!await f.exists()) {
           try {
-            final res = await (await client.getUrl(Uri.parse('$_base/${r.folder}/${_file(s, a)}'))).close();
+            final res = await (await client.getUrl(Uri.parse(url))).close();
             if (res.statusCode != 200) throw HttpException('HTTP ${res.statusCode}');
             final tmp = File('${f.path}.part');
             await res.pipe(tmp.openWrite());
@@ -285,10 +346,11 @@ class RecitationPlayer extends ChangeNotifier {
 
   /// كام آية من دول متحمّلة بصوت القارئ الحالي.
   Future<int> downloadedCount(List<(int, int)> ayahs) async {
-    final dir = await _dir(reciter);
+    final r = reciter;
+    final dir = await _dir(r);
     var n = 0;
     for (final (s, a) in ayahs) {
-      if (await File('${dir.path}/${_file(s, a)}').exists()) n++;
+      if (await File('${dir.path}/${r.bySurah ? _surahFile(s) : _file(s, a)}').exists()) n++;
     }
     return n;
   }

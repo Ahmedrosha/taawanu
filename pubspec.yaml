@@ -53,6 +53,8 @@ flutter:
     - assets/adhkar/daily.json
     - assets/adhkar/hisn.json
     - assets/adhkar/ruqyah.json
+    # توقيت الآيات للقرّاء اللي تلاوتهم ملف لكل سورة.
+    - assets/timings/
     - assets/fonts/KFGQPC-LICENSE.txt
     - assets/fonts/report/
   fonts:
