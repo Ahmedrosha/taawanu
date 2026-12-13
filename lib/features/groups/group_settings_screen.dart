@@ -28,6 +28,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
   late int _startDayOfMonth = widget.group.cycleStartDayOfMonth;
   late LatePolicy _late = LatePolicy.values.byName(widget.group.lateDefault);
   late bool _open = widget.group.isOpen;
+  late int _maxClaims = widget.group.maxClaims;
   bool _busy = false;
 
   @override
@@ -52,6 +53,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         'utcOffsetMinutes': DateTime.now().timeZoneOffset.inMinutes,
         'lateDefault': _late.name,
         'isOpen': _open,
+        'maxClaims': _maxClaims,
       }),
       success: t.saved,
     );
@@ -134,6 +136,21 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
             items: [for (final p in LatePolicy.values) DropdownMenuItem(value: p, child: Text(latePolicyLabel(t, p)))],
             onChanged: (v) => setState(() => _late = v ?? _late),
           ),
+          const SizedBox(height: 20),
+          Text(t.maxClaimsLabel, style: label),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<int>(
+            initialValue: [0, 1, 2, 3].contains(_maxClaims) ? _maxClaims : 0,
+            items: [
+              DropdownMenuItem(value: 0, child: Text(t.maxClaimsNone)),
+              DropdownMenuItem(value: 1, child: Text(t.maxClaimsOne)),
+              DropdownMenuItem(value: 2, child: Text(t.maxClaimsTwo)),
+              DropdownMenuItem(value: 3, child: Text(t.maxClaimsThree)),
+            ],
+            onChanged: (v) => setState(() => _maxClaims = v ?? _maxClaims),
+          ),
+          const SizedBox(height: 6),
+          Text(t.maxClaimsNote, style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

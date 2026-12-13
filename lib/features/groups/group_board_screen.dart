@@ -989,7 +989,17 @@ class _DonePortionsState extends State<_DonePortions> {
 
 /// كارت ورد إضافي (في اللوحة وفي صفحة الدورات اللي فاتت).
 class _PortionTile extends StatelessWidget {
-  const _PortionTile({required this.group, required this.p, required this.members, required this.me, this.locked = false});
+  const _PortionTile({
+    required this.group,
+    required this.p,
+    required this.members,
+    required this.me,
+    this.locked = false,
+    this.claimBlocked = false,
+  });
+
+  /// العضو وصل لحد التطوع: زرار "خد" مقفول.
+  final bool claimBlocked;
 
   final Group group;
   final Portion p;
@@ -1038,6 +1048,7 @@ class _PortionTile extends StatelessWidget {
                           if (p.isDone) t.portionDone else if (p.isOpen) t.statusOpen,
                           if (p.assignee != null) t.assignedTo(names[p.assignee] ?? '—'),
                           if (p.recordedBy != null) t.recordedByAdminNote,
+                          if (p.isOpen && claimBlocked) t.claimLimitReached,
                         ].join(' · '),
                         style: TextStyle(fontSize: 12, color: AppColors.textMuted),
                       ),
@@ -1047,7 +1058,7 @@ class _PortionTile extends StatelessWidget {
                 if (p.isOpen)
                   FilledButton(
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 40), padding: const EdgeInsets.symmetric(horizontal: 16)),
-                    onPressed: () => runAction(context, () => svc.claimPortion(group.id, p.id)),
+                    onPressed: claimBlocked ? null : () => runAction(context, () => svc.claimPortion(group.id, p.id)),
                     child: Text(t.take),
                   )
                 else if (p.assignee == svc.uid)
@@ -1133,7 +1144,8 @@ class _ExtraPortions extends StatelessWidget {
             const SizedBox(height: 12),
             Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
             const SizedBox(height: 8),
-            for (final p in list) _PortionTile(group: group, p: p, members: members, me: me),
+            for (final p in list)
+              _PortionTile(group: group, p: p, members: members, me: me, claimBlocked: claimLimitReached(group, portions, uid)),
           ],
         );
 
@@ -1282,7 +1294,13 @@ class _PastPortionsScreenState extends State<_PastPortionsScreen> {
                 ),
                 const SizedBox(height: 8),
                 for (final p in byCycle[c]!..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter)))
-                  _PortionTile(group: g, p: p, members: widget.members, me: widget.me),
+                  _PortionTile(
+                    group: g,
+                    p: p,
+                    members: widget.members,
+                    me: widget.me,
+                    claimBlocked: claimLimitReached(g, snap.data ?? const [], uid),
+                  ),
                 const SizedBox(height: 8),
               ],
             ],

@@ -100,6 +100,11 @@ export const updateGroupSettings = onCall(async (request) => {
     if (typeof d.isOpen !== 'boolean') throw new HttpsError('invalid-argument', 'isOpen');
     update.isOpen = d.isOpen;
   }
+  if (d.maxClaims !== undefined) {
+    const v = d.maxClaims;
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 10) throw new HttpsError('invalid-argument', 'maxClaims');
+    update.maxClaims = v;
+  }
   if (Object.keys(update).length === 0) return { ok: true };
 
   const before = (await groupRef(groupId).get()).data() ?? {};

@@ -245,6 +245,8 @@ String _friendly(AppLocalizations t, String code, [String? message, Object? deta
   switch (code) {
     case 'failed-precondition' when m.contains('Khatma already complete'):
       return t.khatmaClosedNoUndo;
+    case 'failed-precondition' when m.contains('Claim limit'):
+      return t.claimLimitReached;
     case 'not-found' || 'deadline-exceeded':
       return t.inviteInvalid;
     case 'resource-exhausted':

@@ -22,6 +22,7 @@ class Group {
     required this.status,
     required this.currentCycle,
     required this.isOpen,
+    this.maxClaims = 0,
     required this.khatmasCompleted,
     this.nextCycleAt,
   });
@@ -45,6 +46,9 @@ class Group {
   final String status;
   final int currentCycle;
   final bool isOpen;
+
+  /// أقصى عدد أوراد إضافية العضو يتطوع بيها ولسه ماخلّصهاش (٠ = من غير حد).
+  final int maxClaims;
   final int khatmasCompleted;
   final DateTime? nextCycleAt;
 
@@ -75,6 +79,7 @@ class Group {
       status: (d['status'] as String?) ?? 'forming',
       currentCycle: _int(d['currentCycle']),
       isOpen: (d['isOpen'] as bool?) ?? true,
+      maxClaims: _int(d['maxClaims']),
       khatmasCompleted: _int(d['khatmasCompleted']),
       nextCycleAt: _date(d['nextCycleAt']),
     );
@@ -239,6 +244,7 @@ class Portion {
     this.quartersRead = 0,
     this.recordedBy,
     this.doneCycle,
+    this.claimed = false,
   });
 
   final String id;
@@ -253,6 +259,9 @@ class Portion {
   final String? recordedBy;
   /// الدورة اللي الورد خلص فيها (عشان يفضل ظاهر لحد آخرها).
   final int? doneCycle;
+
+  /// العضو اتطوع بيه بنفسه (مش الأدمن اللي حدده ولا اترحّل له).
+  final bool claimed;
 
   bool get isOpen => status == 'open';
   bool get isDone => status == 'done';
@@ -270,6 +279,7 @@ class Portion {
         quartersRead: q,
         recordedBy: recordedBy,
         doneCycle: doneCycle,
+        claimed: claimed,
       );
   double get progress => quarterCount == 0 ? 0 : (isDone ? 1 : quartersRead / quarterCount);
 
@@ -287,9 +297,14 @@ class Portion {
       quartersRead: _int(d['quartersRead']),
       recordedBy: d['recordedBy'] as String?,
       doneCycle: (d['doneCycle'] as num?)?.toInt(),
+      claimed: d['claimedAt'] != null,
     );
   }
 }
+
+/// العضو وصل لحد التطوع في المجموعة (عنده أوراد اتطوع بيها ولسه ماخلّصهاش بعدد الحد).
+bool claimLimitReached(Group g, List<Portion> portions, String? uid) =>
+    g.maxClaims > 0 && portions.where((p) => p.claimed && !p.isDone && p.assignee == uid).length >= g.maxClaims;
 
 /// ملخص مجموعة قبل الانضمام (من السيرفر).
 class GroupPreview {

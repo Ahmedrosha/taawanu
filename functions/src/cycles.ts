@@ -736,6 +736,14 @@ export const claimPortion = onCall(async (request) => {
     const p = snap.data() as PortionDoc | undefined;
     if (!p) throw new HttpsError('not-found', 'Portion not found.');
     if (p.status !== 'open') throw new HttpsError('failed-precondition', 'Portion already taken.');
+    // حد التطوع: كام ورد العضو يقدر يكون واخده ولسه ماخلّصوش (٠ = من غير حد). الأوراد اللي الأدمن
+    // حددها له أو اللي اترحّلت له من ورده مش بتتحسب (ملهاش claimedAt).
+    const limit = Number(groupData(await tx.get(groupRef(groupId))).maxClaims ?? 0);
+    if (limit > 0) {
+      const held = await tx.get(portionsCol(groupId).where('assignee', '==', uid).where('status', '==', 'assigned'));
+      const claimed = held.docs.filter((d) => d.get('claimedAt') != null).length;
+      if (claimed >= limit) throw new HttpsError('failed-precondition', 'Claim limit reached.', { limit });
+    }
     const setSegment = await segmentUpdater(tx, groupId, p);
     tx.update(pRef, { assignee: uid, status: 'assigned', claimedAt: FieldValue.serverTimestamp() });
     setSegment({ uid, status: 'pending' });

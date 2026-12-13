@@ -1635,6 +1635,20 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get creditsHadr => _b.creditsHadr;
   @override
+  String get maxClaimsLabel => _b.maxClaimsLabel;
+  @override
+  String get maxClaimsNone => _b.maxClaimsNone;
+  @override
+  String get maxClaimsOne => _b.maxClaimsOne;
+  @override
+  String get maxClaimsTwo => _b.maxClaimsTwo;
+  @override
+  String get maxClaimsThree => _b.maxClaimsThree;
+  @override
+  String get maxClaimsNote => _b.maxClaimsNote;
+  @override
+  String get claimLimitReached => _b.claimLimitReached;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;
