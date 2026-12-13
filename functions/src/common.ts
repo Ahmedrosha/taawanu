@@ -31,6 +31,8 @@ export interface GroupDoc {
   status: 'forming' | 'active';
   currentCycle: number;
   isOpen: boolean;
+  /** أقصى عدد أوراد إضافية العضو يتطوع بيها ولسه ماخلّصهاش (٠ أو مش موجود = من غير حد). */
+  maxClaims?: number;
   hasFreeSlots: boolean;
   khatmasCompleted: number;
 }
