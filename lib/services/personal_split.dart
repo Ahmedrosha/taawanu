@@ -78,7 +78,16 @@ class SplitPlan {
     this.curDay,
     this.curFrom,
     this.curTo,
+    this.read = const [],
+    this.fromDay,
+    this.remUnits,
   });
+
+  /// اتقسّم من جديد في نص الفترة: اللي اتقرا قبلها ([سورة، من آية، لآية])، واليوم اللي التقسيم الجديد بيبدأ منه،
+  /// وعدد الحتت اللي فاضلة. بيتطبقوا على الفترة [periodKey] بس، والفترة اللي بعدها بتبدأ عادي.
+  final List<List<int>> read;
+  final String? fromDay;
+  final int? remUnits;
 
   /// السور بترتيب المصحف.
   final List<int> surahs;
@@ -109,6 +118,9 @@ class SplitPlan {
         curDay: clearCur ? null : (curDay ?? this.curDay),
         curFrom: clearCur ? null : (curFrom ?? this.curFrom),
         curTo: clearCur ? null : (curTo ?? this.curTo),
+        read: read,
+        fromDay: fromDay,
+        remUnits: remUnits,
       );
 
   Map<String, dynamic> toJson() => {
@@ -120,6 +132,9 @@ class SplitPlan {
         if (curDay != null) 'curDay': curDay,
         if (curFrom != null) 'curFrom': curFrom,
         if (curTo != null) 'curTo': curTo,
+        if (read.isNotEmpty) 'read': read,
+        if (fromDay != null) 'fromDay': fromDay,
+        if (remUnits != null) 'remUnits': remUnits,
       };
 
   static SplitPlan? fromJson(Object? j) {
@@ -137,6 +152,12 @@ class SplitPlan {
       curDay: j['curDay'] is String ? j['curDay'] as String : null,
       curFrom: n(j['curFrom']),
       curTo: n(j['curTo']),
+      read: [
+        for (final r in (j['read'] as List? ?? const []))
+          if (r is List && r.length == 3 && r.every((x) => x is int)) List<int>.from(r),
+      ],
+      fromDay: j['fromDay'] is String ? j['fromDay'] as String : null,
+      remUnits: n(j['remUnits']),
     );
   }
 }
@@ -144,8 +165,50 @@ class SplitPlan {
 /// طول الآية بالحروف (من غير مسافات ولا تشكيل)، عشان كل يوم ياخد تقريبًا نفس كمية القراءة.
 int _weight(String text) => RegExp(r'[\u0621-\u064A]').allMatches(text).length;
 
+/// الآية دي اتقرت قبل التقسيم الجديد؟
+bool _isRead(List<List<int>> read, int s, int a) => read.any((r) => r[0] == s && a >= r[1] && a <= r[2]);
+
 /// الحتت اللي الورد ممكن يتقسّم عندها: كل آية، أو من بداية ربع لبداية اللي بعده جوه السورة.
-List<(SplitSegment, int)> splitUnits(QuranData q, List<int> surahs, String unit) {
+/// الآيات اللي في [read] (اتقرت قبل كده في الفترة) مش بتدخل.
+List<(SplitSegment, int)> splitUnits(QuranData q, List<int> surahs, String unit, [List<List<int>> read = const []]) {
+  final all = _splitUnits(q, surahs, unit);
+  if (read.isEmpty) return all;
+  final out = <(SplitSegment, int)>[];
+  for (final (g, _) in all) {
+    // الحتة من غير اللي اتقرا منها (ممكن تتقطع لحتتين).
+    int? start;
+    var w = 0;
+    for (var a = g.fromAyah; a <= g.toAyah; a++) {
+      if (_isRead(read, g.fromSurah, a)) {
+        if (start != null) out.add((SplitSegment(g.fromSurah, start, g.fromSurah, a - 1), w));
+        start = null;
+        w = 0;
+        continue;
+      }
+      start ??= a;
+      w += _weight(q.ayahText(g.fromSurah, a));
+    }
+    if (start != null) out.add((SplitSegment(g.fromSurah, start, g.fromSurah, g.toAyah), w));
+  }
+  return out;
+}
+
+/// آيات الحتة دي، سورة سورة ([سورة، من، لـ]) على ترتيب [surahs].
+List<List<int>> segmentRanges(QuranData q, List<int> surahs, SplitSegment g) {
+  final out = <List<int>>[];
+  var inside = false;
+  for (final s in surahs) {
+    if (s == g.fromSurah) inside = true;
+    if (!inside) continue;
+    final from = s == g.fromSurah ? g.fromAyah : 1;
+    final to = s == g.toSurah ? g.toAyah : q.ayahCount(s);
+    out.add([s, from, to]);
+    if (s == g.toSurah) break;
+  }
+  return out;
+}
+
+List<(SplitSegment, int)> _splitUnits(QuranData q, List<int> surahs, String unit) {
   final out = <(SplitSegment, int)>[];
   for (final s in surahs) {
     final n = q.ayahCount(s);
@@ -171,8 +234,8 @@ List<(SplitSegment, int)> splitUnits(QuranData q, List<int> surahs, String unit)
 }
 
 /// التقسيم على [days] يوم: حتت متتالية، كل حتة قريبة من نصيبها من الطول الكلي.
-List<SplitSegment> splitSegments(QuranData q, List<int> surahs, String unit, int days) {
-  final units = splitUnits(q, surahs, unit);
+List<SplitSegment> splitSegments(QuranData q, List<int> surahs, String unit, int days, [List<List<int>> read = const []]) {
+  final units = splitUnits(q, surahs, unit, read);
   if (units.isEmpty || days < 1) return const [];
   final k = days < units.length ? days : units.length;
   final out = <SplitSegment>[];
@@ -205,4 +268,5 @@ List<SplitSegment> splitSegments(QuranData q, List<int> surahs, String unit, int
 }
 
 /// عدد الحتت (أرباع أو آيات) في السور دي.
-int splitUnitCount(QuranData q, List<int> surahs, String unit) => splitUnits(q, surahs, unit).length;
+int splitUnitCount(QuranData q, List<int> surahs, String unit, [List<List<int>> read = const []]) =>
+    splitUnits(q, surahs, unit, read).length;

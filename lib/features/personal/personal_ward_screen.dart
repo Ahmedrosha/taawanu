@@ -1302,7 +1302,7 @@ class _AddSheetState extends State<_AddSheet> {
                                   );
                                   if (ok != true || !context.mounted) return;
                                   final all = {...same.split!.surahs, ...surahs}.toList()..sort();
-                                  await PersonalWard.instance.resplit(same, all, splitUnitCount(widget.quran, all, same.split!.unit));
+                                  await PersonalWard.instance.resplit(same, all, widget.quran);
                                   if (context.mounted) Navigator.pop(context, const <PersonalItem>[]);
                                   return;
                                 }
