@@ -7,6 +7,27 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Reem+Kufi:wght@700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/style.css">
+  <style>
+    .stores { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin: 10px 0 18px; }
+    .store {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: #0B1530; color: #fff; text-decoration: none;
+      padding: 8px 18px; border-radius: 14px; min-height: 52px; border: 1px solid #3B5BB5;
+    }
+    .store span { display: flex; flex-direction: column; line-height: 1.2; font-weight: 700; font-size: 17px; }
+    .store small { font-weight: 400; font-size: 11px; color: #BFDBFE; }
+    .store:hover { background: #050B1C; color: #fff; }
+    /* الزرار بتاع نوع الموبايل: الأول والأكبر. */
+    .store.main { order: -1; flex-basis: 100%; justify-content: center; min-height: 60px; font-size: 18px; }
+    .store.other { opacity: .75; }
+    .steps { list-style-type: arabic-indic; }
+    .code-row { display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; }
+    .copy {
+      font: inherit; font-weight: 600; cursor: pointer;
+      background: #fff; color: var(--navy); border: 1px solid var(--border);
+      padding: 6px 14px; border-radius: 12px;
+    }
+  </style>
 </head>
 <body>
   <!-- الصفحة دي بتظهر بس لو التطبيق مش متسطب. لو متسطب، الرابط بيفتحه مباشرة. -->
@@ -23,12 +44,26 @@
   <main class="card">
     <h2>عشان تنضم</h2>
     <ol class="steps">
-      <li>نزّل تطبيق تعاونوا على موبايلك.</li>
-      <li>ارجع للرسالة وافتح الرابط تاني، هيفتح التطبيق على صفحة المجموعة.</li>
-      <li>أو من التطبيق: <strong>مجموعاتي</strong> ← <strong>انضم برابط أو كود</strong>، واكتب الكود ده:</li>
+      <li><strong>نزّل تطبيق تعاونوا</strong> على موبايلك (مجاني ومن غير إعلانات):</li>
     </ol>
-    <p style="text-align:center"><span class="code" id="code">—</span></p>
-    <p class="muted">التطبيق قريبًا على App Store وGoogle Play.</p>
+    <div class="stores" id="stores">
+      <a class="store" id="play" href="https://play.google.com/store/apps/details?id=com.taawanu.taawanu">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M3.6 1.8 13.4 12l-9.8 10.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1Zm11 11.4 2.5 2.6-11.3 6.4 8.8-9Zm4.1-4.3 2.4 1.4c.8.5.8 1.6 0 2.1l-2.4 1.4-2.8-2.9 2.8-2Zm-13.9-7.1 11.3 6.4-2.5 2.6-8.8-9Z"/></svg>
+        <span><small>نزّله من</small>Google Play</span>
+      </a>
+      <a class="store" id="apple" href="https://apps.apple.com/app/id6828872604">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.8 1.2 1.8 2.6 3.1 2.6 1.3-.1 1.7-.8 3.3-.8 1.5 0 1.9.8 3.3.8 1.4 0 2.2-1.2 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.5-1-2.5-4.1Zm-2.5-7.6c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.2 1.1.1 2.3-.6 3-1.5Z"/></svg>
+        <span><small>نزّله من</small>App Store</span>
+      </a>
+    </div>
+    <ol class="steps" start="2">
+      <li>بعد ما ينزل، <strong>ارجع للرسالة وافتح الرابط تاني</strong>، هيفتح التطبيق على صفحة المجموعة.</li>
+      <li>أو من التطبيق: <strong>مجموعاتي</strong> ← <strong>انضم برابط أو كود</strong>، والزق الكود ده:</li>
+    </ol>
+    <p class="code-row">
+      <span class="code" id="code">—</span>
+      <button type="button" class="copy" id="copy">انسخ الكود</button>
+    </p>
   </main>
 
   <footer class="muted"><a href="/">عن تعاونوا</a> · <a href="/privacy">سياسة الخصوصية</a></footer>
@@ -36,7 +71,34 @@
   <script>
     // الكود من آخر الرابط: /j/ABCD2345
     var code = location.pathname.split('/').filter(Boolean).pop() || '';
-    if (/^[A-Za-z0-9]{8}$/.test(code)) document.getElementById('code').textContent = code.toUpperCase();
+    var ok = /^[A-Za-z0-9]{8}$/.test(code);
+    code = code.toUpperCase();
+    if (ok) {
+      document.getElementById('code').textContent = code;
+      // جوجل بلاي بيوصّل الكود للتطبيق بعد التنزيل (عشان ينضم لوحده في نسخة جاية).
+      document.getElementById('play').href += '&referrer=' + encodeURIComponent('join=' + code);
+    } else {
+      document.getElementById('copy').style.display = 'none';
+    }
+    // نوع الموبايل: زراره يبقى الأول والأكبر.
+    var ua = navigator.userAgent || '';
+    var ios = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document);
+    var android = /Android/i.test(ua);
+    if (ios || android) {
+      document.getElementById(ios ? 'apple' : 'play').classList.add('main');
+      document.getElementById(ios ? 'play' : 'apple').classList.add('other');
+    }
+    document.getElementById('copy').addEventListener('click', function () {
+      var b = this;
+      function done() { b.textContent = 'اتنسخ ✓'; setTimeout(function () { b.textContent = 'انسخ الكود'; }, 2000); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(done, fallback);
+      } else fallback();
+      function fallback() {
+        var t = document.createElement('textarea'); t.value = code; document.body.appendChild(t);
+        t.select(); try { document.execCommand('copy'); done(); } catch (e) {} document.body.removeChild(t);
+      }
+    });
   </script>
 </body>
 </html>
