@@ -81,7 +81,13 @@ class SplitPlan {
     this.read = const [],
     this.fromDay,
     this.remUnits,
+    this.next = const [],
+    this.nextUnits,
   });
+
+  /// سور اتضافت تدخل في التقسيم من الفترة الجاية (الفترة دي بتكمّل زي ما هي).
+  final List<int> next;
+  final int? nextUnits;
 
   /// اتقسّم من جديد في نص الفترة: اللي اتقرا قبلها ([سورة، من آية، لآية])، واليوم اللي التقسيم الجديد بيبدأ منه،
   /// وعدد الحتت اللي فاضلة. بيتطبقوا على الفترة [periodKey] بس، والفترة اللي بعدها بتبدأ عادي.
@@ -121,6 +127,8 @@ class SplitPlan {
         read: read,
         fromDay: fromDay,
         remUnits: remUnits,
+        next: next,
+        nextUnits: nextUnits,
       );
 
   Map<String, dynamic> toJson() => {
@@ -135,6 +143,8 @@ class SplitPlan {
         if (read.isNotEmpty) 'read': read,
         if (fromDay != null) 'fromDay': fromDay,
         if (remUnits != null) 'remUnits': remUnits,
+        if (next.isNotEmpty) 'next': next,
+        if (nextUnits != null) 'nextUnits': nextUnits,
       };
 
   static SplitPlan? fromJson(Object? j) {
@@ -158,6 +168,8 @@ class SplitPlan {
       ],
       fromDay: j['fromDay'] is String ? j['fromDay'] as String : null,
       remUnits: n(j['remUnits']),
+      next: [for (final s in (j['next'] as List? ?? const [])) if (s is int && s >= 1 && s <= 114) s],
+      nextUnits: n(j['nextUnits']),
     );
   }
 }

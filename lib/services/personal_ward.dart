@@ -351,7 +351,8 @@ class PersonalWard extends ChangeNotifier {
 
   bool has(String type, String ref) =>
       items.any((i) => i.type == type && i.ref == ref) ||
-      (type == 'surah' && items.any((i) => i.isSplit && i.split!.surahs.contains(int.tryParse(ref))));
+      (type == 'surah' &&
+          items.any((i) => i.isSplit && {...i.split!.surahs, ...i.split!.next}.contains(int.tryParse(ref))));
 
   List<PersonalItem> today([DateTime? d]) {
     final day = d ?? DateTime.now();
@@ -425,7 +426,13 @@ class PersonalWard extends ChangeNotifier {
       days = [for (final x in days) if (!x.isBefore(from)) x];
       return (days, sp.remUnits ?? sp.units, current);
     }
-    return (days, sp.units, current);
+    return (days, _surahsFor(sp, current).$2, current);
+  }
+
+  /// السور اللي بتتقسّم في الفترة: الفترة اللي فيها [SplitPlan.pos] بالسور القديمة، والفترات الجاية معاها اللي اتضاف "من الفترة الجاية".
+  (List<int>, int) _surahsFor(SplitPlan sp, bool current) {
+    if (current || sp.next.isEmpty) return (sp.surahs, sp.units);
+    return ({...sp.surahs, ...sp.next}.toList()..sort(), sp.nextUnits ?? sp.units);
   }
 
   /// حتت الفترة اللي فيها [d] (على أيام القراءة).
@@ -435,7 +442,7 @@ class PersonalWard extends ChangeNotifier {
     final day = d ?? DateTime.now();
     final (days, _, current) = _splitDays(i, day);
     final read = current && sp.fromDay != null ? sp.read : const <List<int>>[];
-    return splitSegments(q, sp.surahs, sp.unit, days.length, read);
+    return splitSegments(q, _surahsFor(sp, current).$1, sp.unit, days.length, read);
   }
 
   /// ورد النهارده في الورد المقسّم (من حتة لحتة، بما فيهم اللي فات)، أو null لو الفترة خلصت أو النهارده مش يوم قراءة.
@@ -462,9 +469,16 @@ class PersonalWard extends ChangeNotifier {
     final p = cur.period;
     if (sp == null || p == null) return;
     final start = personalDayKey(p.startOf(DateTime.now()));
-    // فترة جديدة: اللي اتقسّم من جديد في الفترة اللي فاتت مبقاش ليه لازمة.
-    if (sp.periodKey != start && sp.fromDay != null) {
-      sp = SplitPlan(surahs: sp.surahs, unit: sp.unit, units: sp.units, periodKey: sp.periodKey, pos: sp.pos);
+    // فترة جديدة: اللي اتقسّم من جديد في الفترة اللي فاتت مبقاش ليه لازمة، والسور اللي كانت مستنية تدخل.
+    if (sp.periodKey != start && (sp.fromDay != null || sp.next.isNotEmpty)) {
+      final (surahs, units) = _surahsFor(sp, false);
+      sp = SplitPlan(surahs: surahs, unit: sp.unit, units: units, periodKey: sp.periodKey, pos: sp.pos);
+      final idx = items.indexWhere((x) => x.id == cur.id);
+      if (idx >= 0) {
+        final c = items[idx];
+        items[idx] = PersonalItem(
+            id: c.id, type: c.type, ref: surahs.join(','), days: c.days, since: c.since, remindAt: c.remindAt, period: c.period, split: sp);
+      }
     }
     if (done) {
       final r = splitToday(cur);
@@ -483,8 +497,11 @@ class PersonalWard extends ChangeNotifier {
     _saveItems();
   }
 
-  /// سور اتضافت على ورد مقسّم: بيتقسّم من أول وجديد على الأيام اللي فاضلة في الفترة، واللي اتقرا يفضل محسوب.
-  Future<void> resplit(PersonalItem i, List<int> surahs, QuranData q) async {
+  /// سور اتضافت على ورد مقسّم. [mode]:
+  /// 'restart' الورد كله يتقسّم من جديد على الأيام اللي فاضلة (حتى اللي اتقرا)،
+  /// 'rest' اللي اتقرا يفضل محسوب والباقي يتقسّم على الأيام اللي فاضلة،
+  /// 'next' الفترة دي تكمّل زي ما هي، والسور الجديدة تدخل في التقسيم من الفترة الجاية.
+  Future<void> resplit(PersonalItem i, List<int> surahs, QuranData q, String mode) async {
     final idx = items.indexWhere((x) => x.id == i.id);
     if (idx < 0) return;
     final old = items[idx];
@@ -494,36 +511,58 @@ class PersonalWard extends ChangeNotifier {
     final today = DateTime(now.year, now.month, now.day);
     final start = personalDayKey(p.startOf(today));
     final (_, _, current) = _splitDays(old, today);
-    // اللي اتقرا في الفترة دي: اللي قبل التقسيم اللي فات + الحتت اللي اتقرت بعده.
-    final read = <List<int>>[];
-    if (current) {
-      if (sp.fromDay != null) read.addAll(sp.read);
-      final segs = splitSegmentsOf(old, q, today);
-      for (var k = 0; k < sp.pos && k < segs.length; k++) {
-        read.addAll(segmentRanges(q, sp.surahs, segs[k]));
+    final sorted = {...sp.surahs, ...sp.next, ...surahs}.toList()..sort();
+    final units = splitUnitCount(q, sorted, sp.unit);
+    late final SplitPlan plan;
+    if (mode == 'next') {
+      final added = [for (final s in sorted) if (!sp.surahs.contains(s)) s];
+      plan = SplitPlan(
+        surahs: sp.surahs,
+        unit: sp.unit,
+        units: sp.units,
+        periodKey: sp.periodKey,
+        pos: sp.pos,
+        curDay: sp.curDay,
+        curFrom: sp.curFrom,
+        curTo: sp.curTo,
+        read: sp.read,
+        fromDay: sp.fromDay,
+        remUnits: sp.remUnits,
+        next: added,
+        nextUnits: units,
+      );
+    } else {
+      // اللي اتقرا في الفترة دي: اللي قبل التقسيم اللي فات + الحتت اللي اتقرت بعده.
+      final read = <List<int>>[];
+      if (mode == 'rest' && current) {
+        if (sp.fromDay != null) read.addAll(sp.read);
+        final segs = splitSegmentsOf(old, q, today);
+        for (var k = 0; k < sp.pos && k < segs.length; k++) {
+          read.addAll(segmentRanges(q, sp.surahs, segs[k]));
+        }
       }
-    }
-    final sorted = surahs.toSet().toList()..sort();
-    // النهارده اتعمل: التقسيم الجديد من بكره.
-    final doneToday = sp.curDay == personalDayKey(today);
-    final from = doneToday ? DateTime(today.year, today.month, today.day + 1) : today;
-    items[idx] = PersonalItem(
-      id: old.id,
-      type: old.type,
-      ref: sorted.join(','),
-      days: old.days,
-      since: old.since,
-      remindAt: old.remindAt,
-      period: p,
-      split: SplitPlan(
+      // النهارده اتعمل: التقسيم الجديد من بكره.
+      final doneToday = sp.curDay == personalDayKey(today);
+      final from = doneToday ? DateTime(today.year, today.month, today.day + 1) : today;
+      plan = SplitPlan(
         surahs: sorted,
         unit: sp.unit,
-        units: splitUnitCount(q, sorted, sp.unit),
+        units: units,
         periodKey: start,
         read: read,
         fromDay: personalDayKey(from),
         remUnits: splitUnitCount(q, sorted, sp.unit, read),
-      ),
+      );
+    }
+    items[idx] = PersonalItem(
+      id: old.id,
+      type: old.type,
+      ref: (mode == 'next' ? sp.surahs : sorted).join(','),
+      days: old.days,
+      since: old.since,
+      remindAt: old.remindAt,
+      period: p,
+      split: plan,
     );
     _itemsChanged();
     notifyListeners();

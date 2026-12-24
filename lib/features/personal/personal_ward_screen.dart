@@ -1289,20 +1289,30 @@ class _AddSheetState extends State<_AddSheet> {
                                 final same = _sameSplit;
                                 if (same != null) {
                                   // ورد مقسّم موجود بنفس الفترة: السور بتتضاف عليه، وبيتقسّم من أول وجديد.
-                                  final ok = await showDialog<bool>(
+                                  // بيختار: من الأول، ولا الباقي على الأيام اللي فاضلة، ولا من الفترة الجاية.
+                                  Widget opt(BuildContext c, String v, String title, String sub) => ListTile(
+                                        contentPadding: EdgeInsets.zero,
+                                        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                                        subtitle: Text(sub, style: const TextStyle(height: 1.5)),
+                                        onTap: () => Navigator.pop(c, v),
+                                      );
+                                  final mode = await showDialog<String>(
                                     context: context,
                                     builder: (c) => AlertDialog(
                                       title: Text(t.personalResplitTitle),
-                                      content: Text(t.personalResplitBody),
-                                      actions: [
-                                        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t.cancel)),
-                                        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t.personalResplitOk)),
-                                      ],
+                                      content: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          opt(c, 'rest', t.personalResplitRest, t.personalResplitRestSub),
+                                          opt(c, 'restart', t.personalResplitRestart, t.personalResplitRestartSub),
+                                          opt(c, 'next', t.personalResplitNext, t.personalResplitNextSub),
+                                        ],
+                                      ),
+                                      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(t.cancel))],
                                     ),
                                   );
-                                  if (ok != true || !context.mounted) return;
-                                  final all = {...same.split!.surahs, ...surahs}.toList()..sort();
-                                  await PersonalWard.instance.resplit(same, all, widget.quran);
+                                  if (mode == null || !context.mounted) return;
+                                  await PersonalWard.instance.resplit(same, surahs, widget.quran, mode);
                                   if (context.mounted) Navigator.pop(context, const <PersonalItem>[]);
                                   return;
                                 }
