@@ -51,7 +51,7 @@ class _PersonalReportScreenState extends State<PersonalReportScreen> {
   /// المطلوب في يوم: المتسجّل، وإلا من البنود الحالية (حسب أيامها ويوم إضافتها).
   _Day _dayStats(DateTime d) {
     final key = personalDayKey(d);
-    final current = [for (final i in _ward.items) if (i.dueOn(d) && !i.sinceDate.isAfter(d)) i];
+    final current = [for (final i in _ward.items) if (_ward.isDueOn(i, d) && !i.sinceDate.isAfter(d)) i];
     final due = _ward.dueOn(key) ?? current.length;
     final ids = _ward.doneOn(key).toSet();
     final done = ids.length > due ? due : ids.length;
@@ -183,12 +183,8 @@ class _PersonalReportScreenState extends State<PersonalReportScreen> {
               const SizedBox(height: 8),
               for (final i in _ward.items)
                 Builder(builder: (context) {
-                  var need = 0, got = 0;
-                  for (final d in days) {
-                    if (!i.dueOn(d.date) || i.sinceDate.isAfter(d.date)) continue;
-                    need++;
-                    if (_ward.doneOn(personalDayKey(d.date)).contains(i.id)) got++;
-                  }
+                  // مرة في الأسبوع/الشهر بتتحسب بالفترات، والباقي بالأيام.
+                  final (need, got) = days.isEmpty ? (0, 0) : _ward.periodStats(i, days.first.date, days.last.date);
                   if (need == 0) return const SizedBox.shrink();
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),

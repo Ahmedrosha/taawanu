@@ -1649,6 +1649,58 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get claimLimitReached => _b.claimLimitReached;
   @override
+  String get personalOnceWeek => _b.personalOnceWeek;
+  @override
+  String get personalOnceMonth => _b.personalOnceMonth;
+  @override
+  String get personalOnceHijriMonth => _b.personalOnceHijriMonth;
+  @override
+  String get personalWeekStarts => _b.personalWeekStarts;
+  @override
+  String get personalMonthKind => _b.personalMonthKind;
+  @override
+  String get personalGregorian => _b.personalGregorian;
+  @override
+  String get personalHijri => _b.personalHijri;
+  @override
+  String get personalReadDays => _b.personalReadDays;
+  @override
+  String get personalHowRead => _b.personalHowRead;
+  @override
+  String get personalFree => _b.personalFree;
+  @override
+  String get personalSplit => _b.personalSplit;
+  @override
+  String get personalFreeHint => _b.personalFreeHint;
+  @override
+  String get personalSplitHint => _b.personalSplitHint;
+  @override
+  String get personalSplitBy => _b.personalSplitBy;
+  @override
+  String get personalByQuarters => _b.personalByQuarters;
+  @override
+  String get personalByAyahs => _b.personalByAyahs;
+  @override
+  String get personalQuartersTooFew => _b.personalQuartersTooFew;
+  @override
+  String get personalSplitPreview => _b.personalSplitPreview;
+  @override
+  String get personalSplitShort => _b.personalSplitShort;
+  @override
+  String get personalSplitDoneWeek => _b.personalSplitDoneWeek;
+  @override
+  String get personalSplitDoneMonth => _b.personalSplitDoneMonth;
+  @override
+  String get personalResplitNote => _b.personalResplitNote;
+  @override
+  String get personalResplitTitle => _b.personalResplitTitle;
+  @override
+  String get personalResplitBody => _b.personalResplitBody;
+  @override
+  String get personalResplitOk => _b.personalResplitOk;
+  @override
+  String personalSplitFewer(int count) => arDigits(_b.personalSplitFewer(count));
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

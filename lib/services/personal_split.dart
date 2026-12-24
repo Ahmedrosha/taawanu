@@ -1,0 +1,208 @@
+import 'package:hijri/hijri_calendar.dart';
+
+import 'quran_repository.dart';
+
+/// فترة الورد الشخصي اللي بيتقري مرة في الأسبوع أو مرة في الشهر.
+class PersonalPeriod {
+  const PersonalPeriod({required this.kind, this.weekStart = DateTime.saturday, this.hijri = false});
+
+  /// 'week' | 'month'
+  final String kind;
+
+  /// أول يوم في الأسبوع (١ = الاثنين … ٧ = الأحد). الافتراضي السبت.
+  final int weekStart;
+
+  /// الشهر هجري (وإلا ميلادي).
+  final bool hijri;
+
+  bool get isWeek => kind == 'week';
+
+  /// أول يوم في الفترة اللي فيها [d].
+  DateTime startOf(DateTime d) {
+    final day = DateTime(d.year, d.month, d.day);
+    if (isWeek) return DateTime(day.year, day.month, day.day - (day.weekday - weekStart + 7) % 7);
+    if (!hijri) return DateTime(day.year, day.month, 1);
+    final h = HijriCalendar.fromDate(day);
+    return DateTime(day.year, day.month, day.day - (h.hDay - 1));
+  }
+
+  /// آخر يوم في الفترة اللي فيها [d].
+  DateTime endOf(DateTime d) {
+    final s = startOf(d);
+    if (isWeek) return DateTime(s.year, s.month, s.day + 6);
+    if (!hijri) return DateTime(s.year, s.month + 1, 0);
+    final h = HijriCalendar.fromDate(s);
+    final len = HijriCalendar().getDaysInMonth(h.hYear, h.hMonth);
+    return DateTime(s.year, s.month, s.day + len - 1);
+  }
+
+  /// أيام القراءة في الفترة اللي فيها [d] (من غير الأيام اللي اتشالت).
+  List<DateTime> readingDays(DateTime d, List<int> weekdays) {
+    final out = <DateTime>[];
+    final e = endOf(d);
+    for (var x = startOf(d); !x.isAfter(e); x = DateTime(x.year, x.month, x.day + 1)) {
+      if (weekdays.isEmpty || weekdays.contains(x.weekday)) out.add(x);
+    }
+    return out;
+  }
+
+  Map<String, dynamic> toJson() => {'kind': kind, 'weekStart': weekStart, 'hijri': hijri};
+
+  static PersonalPeriod? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final kind = j['kind'];
+    if (kind != 'week' && kind != 'month') return null;
+    final ws = j['weekStart'];
+    return PersonalPeriod(
+      kind: kind as String,
+      weekStart: ws is int && ws >= 1 && ws <= 7 ? ws : DateTime.saturday,
+      hijri: j['hijri'] == true,
+    );
+  }
+}
+
+/// حتة من الورد المقسّم: من (سورة، آية) لـ (سورة، آية).
+class SplitSegment {
+  const SplitSegment(this.fromSurah, this.fromAyah, this.toSurah, this.toAyah);
+  final int fromSurah, fromAyah, toSurah, toAyah;
+}
+
+/// الورد المقسّم: سور بتتقسّم على أيام القراءة في الفترة، بالأرباع أو بالآيات.
+class SplitPlan {
+  const SplitPlan({
+    required this.surahs,
+    required this.unit,
+    required this.units,
+    this.periodKey,
+    this.pos = 0,
+    this.curDay,
+    this.curFrom,
+    this.curTo,
+  });
+
+  /// السور بترتيب المصحف.
+  final List<int> surahs;
+
+  /// 'q' بالأرباع | 'a' بالآيات.
+  final String unit;
+
+  /// عدد الحتت اللي ممكن الورد يتقسّم عليها (أرباع أو آيات)، عشان نعرف عدد الأيام من غير المصحف.
+  final int units;
+
+  /// أول يوم في الفترة اللي [pos] بتاعها (فترة جديدة = من الأول).
+  final String? periodKey;
+
+  /// عدد الحتت اللي اتقرت في الفترة.
+  final int pos;
+
+  /// اللي اتعلّم "تم" النهارده (عشان يفضل باين بعد ما يخلص).
+  final String? curDay;
+  final int? curFrom;
+  final int? curTo;
+
+  SplitPlan copy({String? periodKey, int? pos, String? curDay, int? curFrom, int? curTo, bool clearCur = false}) => SplitPlan(
+        surahs: surahs,
+        unit: unit,
+        units: units,
+        periodKey: periodKey ?? this.periodKey,
+        pos: pos ?? this.pos,
+        curDay: clearCur ? null : (curDay ?? this.curDay),
+        curFrom: clearCur ? null : (curFrom ?? this.curFrom),
+        curTo: clearCur ? null : (curTo ?? this.curTo),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'surahs': surahs,
+        'unit': unit,
+        'units': units,
+        if (periodKey != null) 'periodKey': periodKey,
+        'pos': pos,
+        if (curDay != null) 'curDay': curDay,
+        if (curFrom != null) 'curFrom': curFrom,
+        if (curTo != null) 'curTo': curTo,
+      };
+
+  static SplitPlan? fromJson(Object? j) {
+    if (j is! Map) return null;
+    int? n(Object? v) => v is num ? v.toInt() : null;
+    final surahs = [for (final s in (j['surahs'] as List? ?? const [])) if (s is int && s >= 1 && s <= 114) s];
+    final units = n(j['units']);
+    if (surahs.isEmpty || units == null || units < 1) return null;
+    return SplitPlan(
+      surahs: surahs,
+      unit: j['unit'] == 'q' ? 'q' : 'a',
+      units: units,
+      periodKey: j['periodKey'] is String ? j['periodKey'] as String : null,
+      pos: n(j['pos']) ?? 0,
+      curDay: j['curDay'] is String ? j['curDay'] as String : null,
+      curFrom: n(j['curFrom']),
+      curTo: n(j['curTo']),
+    );
+  }
+}
+
+/// طول الآية بالحروف (من غير مسافات ولا تشكيل)، عشان كل يوم ياخد تقريبًا نفس كمية القراءة.
+int _weight(String text) => RegExp(r'[\u0621-\u064A]').allMatches(text).length;
+
+/// الحتت اللي الورد ممكن يتقسّم عندها: كل آية، أو من بداية ربع لبداية اللي بعده جوه السورة.
+List<(SplitSegment, int)> splitUnits(QuranData q, List<int> surahs, String unit) {
+  final out = <(SplitSegment, int)>[];
+  for (final s in surahs) {
+    final n = q.ayahCount(s);
+    if (unit == 'a') {
+      for (var a = 1; a <= n; a++) {
+        out.add((SplitSegment(s, a, s, a), _weight(q.ayahText(s, a))));
+      }
+      continue;
+    }
+    // الأرباع: بنقطع السورة عند أول آية في كل ربع جواها.
+    var start = 1, w = 0;
+    for (var a = 1; a <= n; a++) {
+      if (a > start && q.quarterStart(q.quarterOf(s, a)) == (s, a)) {
+        out.add((SplitSegment(s, start, s, a - 1), w));
+        start = a;
+        w = 0;
+      }
+      w += _weight(q.ayahText(s, a));
+    }
+    out.add((SplitSegment(s, start, s, n), w));
+  }
+  return out;
+}
+
+/// التقسيم على [days] يوم: حتت متتالية، كل حتة قريبة من نصيبها من الطول الكلي.
+List<SplitSegment> splitSegments(QuranData q, List<int> surahs, String unit, int days) {
+  final units = splitUnits(q, surahs, unit);
+  if (units.isEmpty || days < 1) return const [];
+  final k = days < units.length ? days : units.length;
+  final out = <SplitSegment>[];
+  var i = 0;
+  var left = units.fold<int>(0, (a, u) => a + u.$2);
+  for (var seg = 0; seg < k; seg++) {
+    final segsLeft = k - seg;
+    final target = left / segsLeft;
+    final first = i;
+    var acc = 0;
+    // لازم يفضل حتة على الأقل لكل يوم من اللي بعده.
+    final maxEnd = units.length - (segsLeft - 1);
+    while (i < maxEnd) {
+      final w = units[i].$2;
+      if (i > first && (acc + w - target) > (target - acc)) break;
+      acc += w;
+      i++;
+    }
+    if (seg == k - 1) {
+      while (i < units.length) {
+        acc += units[i].$2;
+        i++;
+      }
+    }
+    left -= acc;
+    final a = units[first].$1, b = units[i - 1].$1;
+    out.add(SplitSegment(a.fromSurah, a.fromAyah, b.toSurah, b.toAyah));
+  }
+  return out;
+}
+
+/// عدد الحتت (أرباع أو آيات) في السور دي.
+int splitUnitCount(QuranData q, List<int> surahs, String unit) => splitUnits(q, surahs, unit).length;

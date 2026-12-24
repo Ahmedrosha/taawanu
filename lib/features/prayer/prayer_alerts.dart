@@ -222,7 +222,7 @@ class PrayerAlerts {
       for (var d = 0; d < 8; d++) {
         final day = DateTime(now.year, now.month, now.day + d);
         final when = DateTime(day.year, day.month, day.day, m ~/ 60, m % 60);
-        if (!when.isAfter(now) || !i.dueOn(day) || (d == 0 && ward.isDone(i))) continue;
+        if (!when.isAfter(now) || !ward.isDueOn(i, day) || (d == 0 && ward.isDone(i))) continue;
         await _schedule(id++, when, t.personalWard, t.personalItemTime(name(i)), details);
         break;
       }

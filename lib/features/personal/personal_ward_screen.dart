@@ -14,6 +14,7 @@ import '../groups/group_board_screen.dart' show ReadRequest;
 import '../prayer/prayer_alerts.dart';
 import 'personal_report_screen.dart';
 import '../../widgets/digits.dart';
+import '../../l10n/digits.dart';
 
 /// كمية ورد الختمة بالكلام: ربع، حزب، جزء، جزئين، أو عدد أرباع.
 String khatmaAmount(AppLocalizations t, int quarters) => switch (quarters) {
@@ -30,6 +31,16 @@ String personalItemTitle(AppLocalizations t, PersonalItem i, QuranData? q, List<
     final r = PersonalWard.instance.khatmaToday(i);
     return r == null ? t.khatmaDoneTile : t.personalKhatmaTitle(rangeLabel(t, r.$1, r.$2));
   }
+  if (i.isSplit) {
+    final w = PersonalWard.instance;
+    final r = w.splitToday(i);
+    if (r == null) return i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth;
+    if (q == null) return '…';
+    final segs = w.splitSegmentsOf(i, q);
+    if (segs.isEmpty) return '…';
+    final a = segs[r.$1.clamp(0, segs.length - 1)], b = segs[r.$2.clamp(0, segs.length - 1)];
+    return splitRangeLabel(q, SplitSegment(a.fromSurah, a.fromAyah, b.toSurah, b.toAyah), en);
+  }
   if (i.isSurah) {
     final names = q == null ? null : (en ? q.surahNamesEn : q.surahNamesAr);
     final name = names == null ? '${i.surah}' : names[i.surah - 1];
@@ -43,7 +54,30 @@ String personalItemTitle(AppLocalizations t, PersonalItem i, QuranData? q, List<
   return c.ar.contains('أذكار') ? c.ar : 'أذكار ${c.ar}';
 }
 
+/// حتة من الورد المقسّم بالكلام: "الكهف ١–٤٥"، أو السورة كلها باسمها، أو "الكهف ٩٠ – مريم ٢٠".
+String splitRangeLabel(QuranData q, SplitSegment g, bool en) {
+  String name(int s) {
+    final n = en ? q.surahNamesEn[s - 1] : q.surahNamesAr[s - 1];
+    return en ? n : n.replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), '');
+  }
+
+  String d(int n) => en ? '$n' : arDigits('$n');
+  if (g.fromSurah == g.toSurah) {
+    if (g.fromAyah == 1 && g.toAyah == q.ayahCount(g.fromSurah)) return name(g.fromSurah);
+    return '${name(g.fromSurah)} ${d(g.fromAyah)}–${d(g.toAyah)}';
+  }
+  return '${name(g.fromSurah)} ${d(g.fromAyah)} – ${name(g.toSurah)} ${d(g.toAyah)}';
+}
+
 String _daysLabel(AppLocalizations t, PersonalItem i, String locale) {
+  final p = i.period;
+  if (p != null) {
+    return [
+      p.isWeek ? t.personalOnceWeek : (p.hijri ? t.personalOnceHijriMonth : t.personalOnceMonth),
+      if (i.isSplit) t.personalSplitShort,
+      if (i.days.isNotEmpty) [for (final d in i.days) DateFormat.E(locale).format(DateTime(2023, 1, 1 + d))].join(' · '),
+    ].join(' · ');
+  }
   if (i.days.isEmpty) return t.personalEveryDay;
   if (i.days.length == 1 && i.days.first == DateTime.friday) return t.personalFridayOnly;
   // ١ = الاثنين: 2 يناير 2023 كان اثنين.
@@ -100,6 +134,14 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     final en = Localizations.localeOf(context).languageCode == 'en';
     final t = AppLocalizations.of(context);
     if (i.isSurah) return _openRead(surah: i.surah, goal: true);
+    if (i.isSplit) {
+      final r = _ward.splitToday(i);
+      if (r == null) return;
+      final segs = _ward.splitSegmentsOf(i, await _quran);
+      if (segs.isEmpty || !mounted) return;
+      final a = segs[r.$1.clamp(0, segs.length - 1)];
+      return _openRead(surah: a.fromSurah, ayah: a.fromAyah);
+    }
     if (i.isKhatma) {
       final r = _ward.khatmaToday(i);
       if (r == null) return;
@@ -956,14 +998,129 @@ class _AddSheetState extends State<_AddSheet> {
     );
   }
   final _refs = <String>{};
-  String _repeat = 'daily'; // daily | friday | custom
+  String _repeat = 'daily'; // daily | friday | custom | week | month (الأسبوع والشهر للسور بس)
   final _days = <int>{};
+
+  // مرة في الأسبوع/الشهر: بداية الأسبوع، ونوع الشهر، وأيام القراءة، وحر ولا مقسّم.
+  int _weekStart = DateTime.saturday;
+  bool _hijri = false;
+  final _readDays = <int>{1, 2, 3, 4, 5, 6, 7};
+  bool _split = false;
+  String _unit = 'q';
+
+  bool get _periodic => _type == 'surah' && (_repeat == 'week' || _repeat == 'month');
+
+  PersonalPeriod get _period => PersonalPeriod(kind: _repeat == 'week' ? 'week' : 'month', weekStart: _weekStart, hijri: _hijri);
+
+  List<int> get _surahsChosen => (_refs.map(int.parse).toList()..sort());
+
+  /// الحتت بالأرباع مش كفاية للأيام: بالآيات.
+  String _unitFor(List<int> surahs, int days) =>
+      _unit == 'q' && splitUnitCount(widget.quran, surahs, 'q') >= days ? 'q' : 'a';
+
+  /// الورد المقسّم الموجود بنفس الفترة (السور الجديدة بتتضاف عليه).
+  PersonalItem? get _sameSplit => PersonalWard.instance.items
+      .where((i) => i.isSplit && i.period!.kind == _period.kind && i.period!.hijri == _period.hijri)
+      .firstOrNull;
+
+  Widget _periodForm(AppLocalizations t, String locale) {
+    final label = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted);
+    String wd(int d) => DateFormat.EEEE(locale).format(DateTime(2023, 1, 1 + d));
+    final surahs = _surahsChosen;
+    final days = _period.readingDays(DateTime.now(), _chosenDays);
+    final unit = _unitFor(surahs, days.length);
+    final segs = _split && surahs.isNotEmpty ? splitSegments(widget.quran, surahs, unit, days.length) : const <SplitSegment>[];
+    final en = locale == 'en';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_repeat == 'week') ...[
+            Text(t.personalWeekStarts, style: label),
+            const SizedBox(height: 4),
+            DropdownButtonFormField<int>(
+              initialValue: _weekStart,
+              isDense: true,
+              items: [for (final d in [6, 7, 1, 2, 3, 4, 5]) DropdownMenuItem(value: d, child: Text(wd(d)))],
+              onChanged: (v) => setState(() => _weekStart = v ?? _weekStart),
+            ),
+          ] else ...[
+            Text(t.personalMonthKind, style: label),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, children: [
+              ChoiceChip(label: Text(t.personalGregorian), selected: !_hijri, onSelected: (_) => setState(() => _hijri = false)),
+              ChoiceChip(label: Text(t.personalHijri), selected: _hijri, onSelected: (_) => setState(() => _hijri = true)),
+            ]),
+          ],
+          const SizedBox(height: 10),
+          Text(t.personalReadDays, style: label),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (final d in [6, 7, 1, 2, 3, 4, 5])
+                FilterChip(
+                  label: Text(DateFormat.E(locale).format(DateTime(2023, 1, 1 + d))),
+                  selected: _readDays.contains(d),
+                  onSelected: (v) => setState(() => v ? _readDays.add(d) : (_readDays.length > 1 ? _readDays.remove(d) : null)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(t.personalHowRead, style: label),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, children: [
+            ChoiceChip(label: Text(t.personalFree), selected: !_split, onSelected: (_) => setState(() => _split = false)),
+            ChoiceChip(label: Text(t.personalSplit), selected: _split, onSelected: (_) => setState(() => _split = true)),
+          ]),
+          Text(_split ? t.personalSplitHint : t.personalFreeHint, style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.6)),
+          if (_split) ...[
+            const SizedBox(height: 10),
+            Text(t.personalSplitBy, style: label),
+            const SizedBox(height: 4),
+            Wrap(spacing: 6, children: [
+              ChoiceChip(label: Text(t.personalByQuarters), selected: _unit == 'q', onSelected: (_) => setState(() => _unit = 'q')),
+              ChoiceChip(label: Text(t.personalByAyahs), selected: _unit == 'a', onSelected: (_) => setState(() => _unit = 'a')),
+            ]),
+            if (_unit == 'q' && unit == 'a' && surahs.isNotEmpty)
+              Text(t.personalQuartersTooFew, style: TextStyle(fontSize: 12, color: AppColors.statusLate, height: 1.6)),
+            if (_sameSplit != null && surahs.isNotEmpty)
+              Text(t.personalResplitNote, style: TextStyle(fontSize: 12, color: AppColors.statusLate, height: 1.6)),
+            if (segs.isNotEmpty)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.doneTint,
+                  border: Border.all(color: AppColors.doneBorder),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.personalSplitPreview, style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.statusDone)),
+                    const SizedBox(height: 4),
+                    for (var k = 0; k < segs.length; k++)
+                      Text('${DateFormat.E(locale).format(days[k])} ${context.digits(days[k].day)}: ${splitRangeLabel(widget.quran, segs[k], en)}',
+                          style: const TextStyle(fontSize: 12, height: 1.6)),
+                    if (segs.length < days.length)
+                      Text(t.personalSplitFewer(segs.length), style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
   int? _remind;
   String _q = '';
 
   List<int> get _chosenDays => switch (_repeat) {
         'friday' => [DateTime.friday],
         'custom' => (_days.toList()..sort()),
+        'week' || 'month' => _readDays.length == 7 ? const [] : (_readDays.toList()..sort()),
         _ => const [],
       };
 
@@ -1016,6 +1173,8 @@ class _AddSheetState extends State<_AddSheet> {
                   _type = v.first;
                   _refs.clear();
                   _q = '';
+                  // مرة في الأسبوع/الشهر للسور بس.
+                  if (_type != 'surah' && (_repeat == 'week' || _repeat == 'month')) _repeat = 'daily';
                 }),
               ),
             ),
@@ -1042,6 +1201,12 @@ class _AddSheetState extends State<_AddSheet> {
                 ],
               ),
             ),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * (_periodic ? 0.45 : 0.3)),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(t.personalRepeat, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
@@ -1054,6 +1219,10 @@ class _AddSheetState extends State<_AddSheet> {
                   ChoiceChip(label: Text(t.personalEveryDay), selected: _repeat == 'daily', onSelected: (_) => setState(() => _repeat = 'daily')),
                   ChoiceChip(label: Text(t.personalFridayOnly), selected: _repeat == 'friday', onSelected: (_) => setState(() => _repeat = 'friday')),
                   ChoiceChip(label: Text(t.personalCustomDays), selected: _repeat == 'custom', onSelected: (_) => setState(() => _repeat = 'custom')),
+                  if (_type == 'surah') ...[
+                    ChoiceChip(label: Text(t.personalOnceWeek), selected: _repeat == 'week', onSelected: (_) => setState(() => _repeat = 'week')),
+                    ChoiceChip(label: Text(t.personalOnceMonth), selected: _repeat == 'month', onSelected: (_) => setState(() => _repeat = 'month')),
+                  ],
                 ],
               ),
             ),
@@ -1072,6 +1241,7 @@ class _AddSheetState extends State<_AddSheet> {
                   ],
                 ),
               ),
+            if (_periodic) _periodForm(t, locale),
             SwitchListTile(
               contentPadding: const EdgeInsets.symmetric(horizontal: 16),
               title: Text(t.personalRemindToggle),
@@ -1083,6 +1253,10 @@ class _AddSheetState extends State<_AddSheet> {
                 if (m != null && mounted) setState(() => _remind = m);
               },
             ),
+                  ],
+                ),
+              ),
+            ),
             SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
@@ -1091,7 +1265,7 @@ class _AddSheetState extends State<_AddSheet> {
                   child: FilledButton(
                     onPressed: !_canAdd
                         ? null
-                        : () {
+                        : () async {
                             final base = DateTime.now().microsecondsSinceEpoch;
                             if (_type == 'khatma') {
                               final day = personalDayKey();
@@ -1105,6 +1279,60 @@ class _AddSheetState extends State<_AddSheet> {
                                   remindAt: _remind,
                                   khatma: KhatmaPlan(perDay: _quartersPerDay!, start: _startQ, pos: _startQ, startedAt: day, strict: _strict),
                                 ),
+                              ]);
+                              return;
+                            }
+                            if (_periodic) {
+                              final surahs = _surahsChosen;
+                              final days = _period.readingDays(DateTime.now(), _chosenDays).length;
+                              if (_split) {
+                                final same = _sameSplit;
+                                if (same != null) {
+                                  // ورد مقسّم موجود بنفس الفترة: السور بتتضاف عليه، وبيتقسّم من أول وجديد.
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (c) => AlertDialog(
+                                      title: Text(t.personalResplitTitle),
+                                      content: Text(t.personalResplitBody),
+                                      actions: [
+                                        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t.cancel)),
+                                        FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t.personalResplitOk)),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok != true || !context.mounted) return;
+                                  final all = {...same.split!.surahs, ...surahs}.toList()..sort();
+                                  await PersonalWard.instance.resplit(same, all, splitUnitCount(widget.quran, all, same.split!.unit));
+                                  if (context.mounted) Navigator.pop(context, const <PersonalItem>[]);
+                                  return;
+                                }
+                                final unit = _unitFor(surahs, days);
+                                if (!context.mounted) return;
+                                Navigator.pop(context, [
+                                  PersonalItem(
+                                    id: '$base',
+                                    type: 'split',
+                                    ref: surahs.join(','),
+                                    days: _chosenDays,
+                                    since: personalDayKey(),
+                                    remindAt: _remind,
+                                    period: _period,
+                                    split: SplitPlan(surahs: surahs, unit: unit, units: splitUnitCount(widget.quran, surahs, unit)),
+                                  ),
+                                ]);
+                                return;
+                              }
+                              Navigator.pop(context, [
+                                for (final (k, s) in surahs.indexed)
+                                  PersonalItem(
+                                    id: '${base + k}',
+                                    type: 'surah',
+                                    ref: '$s',
+                                    days: _chosenDays,
+                                    since: personalDayKey(),
+                                    remindAt: _remind,
+                                    period: _period,
+                                  ),
                               ]);
                               return;
                             }

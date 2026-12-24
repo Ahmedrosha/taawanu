@@ -7,12 +7,31 @@ import 'package:flutter/foundation.dart';
 
 import '../features/adhkar/adhkar_data.dart';
 import 'mushaf_layout.dart';
+import 'personal_split.dart';
 import 'prefs.dart';
 import 'quran_repository.dart';
 
+export 'personal_split.dart';
+
 /// بند في الورد الشخصي: أذكار (قسم كامل) أو سورة كاملة.
 class PersonalItem {
-  const PersonalItem({required this.id, required this.type, required this.ref, this.days = const [], this.since, this.remindAt, this.khatma});
+  const PersonalItem({
+    required this.id,
+    required this.type,
+    required this.ref,
+    this.days = const [],
+    this.since,
+    this.remindAt,
+    this.khatma,
+    this.period,
+    this.split,
+  });
+
+  /// مرة في الأسبوع أو الشهر (للسور بس)، أو null = حسب الأيام.
+  final PersonalPeriod? period;
+
+  /// الورد المقسّم على أيام الفترة (للنوع 'split' بس).
+  final SplitPlan? split;
 
   /// ميعاد تذكير خاص بالبند (دقايق من نص الليل)، أو null.
   final int? remindAt;
@@ -20,13 +39,17 @@ class PersonalItem {
   /// حالة الختمة الشخصية (للنوع 'khatma' بس).
   final KhatmaPlan? khatma;
 
-  PersonalItem withRemind(int? minutes) =>
-      PersonalItem(id: id, type: type, ref: ref, days: days, since: since, remindAt: minutes, khatma: khatma);
+  PersonalItem withRemind(int? minutes) => PersonalItem(
+      id: id, type: type, ref: ref, days: days, since: since, remindAt: minutes, khatma: khatma, period: period, split: split);
 
-  PersonalItem withKhatma(KhatmaPlan k) =>
-      PersonalItem(id: id, type: type, ref: ref, days: days, since: since, remindAt: remindAt, khatma: k);
+  PersonalItem withKhatma(KhatmaPlan k) => PersonalItem(
+      id: id, type: type, ref: ref, days: days, since: since, remindAt: remindAt, khatma: k, period: period, split: split);
 
-  /// 'adhkar' (ref = id القسم) | 'surah' (ref = رقم السورة) | 'khatma' (ختمة شخصية، ref = 'k').
+  PersonalItem withSplit(SplitPlan p) => PersonalItem(
+      id: id, type: type, ref: ref, days: days, since: since, remindAt: remindAt, khatma: khatma, period: period, split: p);
+
+  /// 'adhkar' (ref = id القسم) | 'surah' (ref = رقم السورة) | 'khatma' (ختمة شخصية، ref = 'k')
+  /// | 'split' (سور متقسّمة على أيام الفترة، ref = أرقام السور "18,67").
   final String id;
   final String type;
   final String ref;
@@ -49,6 +72,7 @@ class PersonalItem {
   bool get isSurah => type == 'surah';
   bool get isAdhkar => type == 'adhkar';
   bool get isKhatma => type == 'khatma';
+  bool get isSplit => type == 'split' && split != null && period != null;
   int get surah => int.tryParse(ref) ?? 1;
 
   /// مطلوب في اليوم ده؟ (الختمة اللي خلصت مبتبقاش مطلوبة غير يوم ما ختمت).
@@ -67,6 +91,8 @@ class PersonalItem {
         if (since != null) 'since': since,
         if (remindAt != null) 'remindAt': remindAt,
         if (khatma != null) 'k': khatma!.toJson(),
+        if (period != null) 'period': period!.toJson(),
+        if (split != null) 'split': split!.toJson(),
       };
 
   static PersonalItem? fromJson(Object? j) {
@@ -81,6 +107,8 @@ class PersonalItem {
       since: j['since'] is String ? j['since'] as String : null,
       remindAt: j['remindAt'] is int && (j['remindAt'] as int) >= 0 && (j['remindAt'] as int) < 1440 ? j['remindAt'] as int : null,
       khatma: KhatmaPlan.fromJson(j['k']),
+      period: PersonalPeriod.fromJson(j['period']),
+      split: SplitPlan.fromJson(j['split']),
     );
   }
 }
@@ -321,11 +349,139 @@ class PersonalWard extends ChangeNotifier {
     _noteDue();
   }
 
-  bool has(String type, String ref) => items.any((i) => i.type == type && i.ref == ref);
+  bool has(String type, String ref) =>
+      items.any((i) => i.type == type && i.ref == ref) ||
+      (type == 'surah' && items.any((i) => i.isSplit && i.split!.surahs.contains(int.tryParse(ref))));
 
   List<PersonalItem> today([DateTime? d]) {
     final day = d ?? DateTime.now();
-    return [for (final i in items) if (i.dueOn(day)) i];
+    return [for (final i in items) if (isDueOn(i, day)) i];
+  }
+
+  /// مطلوب في اليوم ده؟ مرة في الأسبوع/الشهر: لحد ما يتعلّم "تم" مرة في الفترة (ويفضل باين يوم ما اتعمل).
+  bool isDueOn(PersonalItem i, DateTime d) {
+    if (!i.dueOn(d)) return false;
+    final p = i.period;
+    if (p == null) return true;
+    final day = DateTime(d.year, d.month, d.day);
+    if (i.isSplit) {
+      final sp = i.split!;
+      final key = personalDayKey(day);
+      if (sp.curDay == key) return true;
+      final start = personalDayKey(p.startOf(day));
+      final pos = sp.periodKey == start ? sp.pos : 0;
+      final n = p.readingDays(day, i.days).length;
+      return pos < (sp.units < n ? sp.units : n);
+    }
+    // حر: اتعمل في يوم قبل كده في نفس الفترة = خلاص.
+    for (var x = p.startOf(day); x.isBefore(day); x = DateTime(x.year, x.month, x.day + 1)) {
+      if (_doneMap[personalDayKey(x)]?.contains(i.id) ?? false) return false;
+    }
+    return true;
+  }
+
+  /// كام مرة الورد كان مطلوب واتعمل بين اليومين دول (للتقرير): بالفترات لو مرة في الأسبوع/الشهر، وإلا بالأيام.
+  (int, int) periodStats(PersonalItem i, DateTime from, DateTime to) {
+    final p = i.period;
+    var need = 0, got = 0;
+    if (p == null) {
+      for (var d = from; !d.isAfter(to); d = DateTime(d.year, d.month, d.day + 1)) {
+        if (!i.dueOn(d) || i.sinceDate.isAfter(d)) continue;
+        need++;
+        if (_doneMap[personalDayKey(d)]?.contains(i.id) ?? false) got++;
+      }
+      return (need, got);
+    }
+    for (var s = p.startOf(from); !s.isAfter(to); s = DateTime(p.endOf(s).year, p.endOf(s).month, p.endOf(s).day + 1)) {
+      final e = p.endOf(s);
+      if (e.isBefore(i.sinceDate)) continue;
+      need++;
+      var any = false;
+      for (var d = s; !d.isAfter(e); d = DateTime(d.year, d.month, d.day + 1)) {
+        if (_doneMap[personalDayKey(d)]?.contains(i.id) ?? false) any = true;
+      }
+      // المقسّم: الفترة "اتعملت" لو كل حتتها اتقرت (اللي النهارده بيعرفه من مكانه).
+      if (i.isSplit && any) {
+        final sp = i.split!;
+        final n = p.readingDays(s, i.days).length;
+        final total = sp.units < n ? sp.units : n;
+        if (sp.periodKey == personalDayKey(s) && sp.pos < total) any = false;
+      }
+      if (any) got++;
+    }
+    return (need, got);
+  }
+
+  // ---------- الورد المقسّم ----------
+
+  /// حتت الفترة اللي فيها [d] (أيام القراءة بس).
+  List<SplitSegment> splitSegmentsOf(PersonalItem i, QuranData q, [DateTime? d]) {
+    final sp = i.split, p = i.period;
+    if (sp == null || p == null) return const [];
+    final n = p.readingDays(d ?? DateTime.now(), i.days).length;
+    return splitSegments(q, sp.surahs, sp.unit, n);
+  }
+
+  /// ورد النهارده في الورد المقسّم (من حتة لحتة، بما فيهم اللي فات)، أو null لو الفترة خلصت أو النهارده مش يوم قراءة.
+  (int, int)? splitToday(PersonalItem i) {
+    final sp = i.split, p = i.period;
+    if (sp == null || p == null) return null;
+    final now = DateTime.now();
+    final day = DateTime(now.year, now.month, now.day);
+    final key = personalDayKey(day);
+    if (sp.curDay == key && sp.curFrom != null && sp.curTo != null) return (sp.curFrom!, sp.curTo!);
+    final days = p.readingDays(day, i.days);
+    final idx = days.indexWhere((x) => personalDayKey(x) == key);
+    if (idx < 0) return null;
+    final total = sp.units < days.length ? sp.units : days.length;
+    final pos = sp.periodKey == personalDayKey(p.startOf(day)) ? sp.pos : 0;
+    if (pos >= total) return null;
+    final to = idx < pos ? pos : (idx >= total ? total - 1 : idx);
+    return (pos, to);
+  }
+
+  void _splitDone(PersonalItem i, bool done, String day) {
+    final cur = items.where((x) => x.id == i.id).firstOrNull ?? i;
+    final sp = cur.split, p = cur.period;
+    if (sp == null || p == null) return;
+    final start = personalDayKey(p.startOf(DateTime.now()));
+    if (done) {
+      final r = splitToday(cur);
+      if (r == null) return;
+      _replaceSplit(cur, sp.copy(periodKey: start, pos: r.$2 + 1, curDay: day, curFrom: r.$1, curTo: r.$2));
+    } else if (sp.curDay == day && sp.curFrom != null) {
+      _replaceSplit(cur, sp.copy(periodKey: start, pos: sp.curFrom, clearCur: true));
+    }
+  }
+
+  void _replaceSplit(PersonalItem i, SplitPlan sp) {
+    final idx = items.indexWhere((x) => x.id == i.id);
+    if (idx < 0) return;
+    items[idx] = i.withSplit(sp);
+    _itemsChanged();
+    _saveItems();
+  }
+
+  /// سور اتضافت على ورد مقسّم: بيتقسّم من أول وجديد ويبدأ من أوله.
+  Future<void> resplit(PersonalItem i, List<int> surahs, int units) async {
+    final idx = items.indexWhere((x) => x.id == i.id);
+    if (idx < 0) return;
+    final old = items[idx];
+    final sorted = surahs.toSet().toList()..sort();
+    items[idx] = PersonalItem(
+      id: old.id,
+      type: old.type,
+      ref: sorted.join(','),
+      days: old.days,
+      since: old.since,
+      remindAt: old.remindAt,
+      period: old.period,
+      split: SplitPlan(surahs: sorted, unit: old.split?.unit ?? 'a', units: units),
+    );
+    _itemsChanged();
+    notifyListeners();
+    await _saveItems();
+    _schedulePush();
   }
 
   bool _adhkarComplete(String categoryId) {
@@ -371,6 +527,7 @@ class PersonalWard extends ChangeNotifier {
   Future<void> setDone(PersonalItem i, bool done) async {
     final day = personalDayKey();
     if (i.isKhatma) _khatmaDone(i, done, day);
+    if (i.isSplit) _splitDone(i, done, day);
     final list = _doneMap.putIfAbsent(day, () => []);
     if (done) {
       if (!list.contains(i.id)) list.add(i.id);
@@ -682,6 +839,24 @@ class PersonalWard extends ChangeNotifier {
         }
         if (all) {
           finished.add(0); // ٠ = ورد الختمة
+          setDone(i, true);
+        }
+        continue;
+      }
+      if (i.isSplit && !isDone(i)) {
+        final r = splitToday(i);
+        final segs = splitSegmentsOf(i, quran);
+        if (r == null || r.$2 >= segs.length) continue;
+        final a = segs[r.$1], b = segs[r.$2];
+        var all = true;
+        for (var p = layout.pageOf(a.fromSurah, a.fromAyah); p <= layout.endPageOf(b.toSurah, b.toAyah); p++) {
+          if (!_seen.contains(p)) {
+            all = false;
+            break;
+          }
+        }
+        if (all) {
+          finished.add(a.fromSurah);
           setDone(i, true);
         }
         continue;
