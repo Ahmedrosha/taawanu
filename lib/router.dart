@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:go_router/go_router.dart';
+import 'package:play_install_referrer/play_install_referrer.dart';
 
 import 'features/adhkar/adhkar_screen.dart';
 import 'features/profile/notification_settings.dart';
@@ -23,9 +26,32 @@ import 'features/reader/reader_screen.dart';
 import 'features/shell/home_shell.dart';
 import 'models/group_models.dart';
 import 'services/auth_service.dart';
+import 'services/prefs.dart';
 
 /// رابط دعوة فتح التطبيق قبل تسجيل الدخول: بنرجعله بعد الدخول.
 String? _pendingLocation;
+
+/// أندرويد: لو التطبيق اتنزّل من زرار جوجل بلاي في صفحة الدعوة (taawanu.app/j/الكود)، جوجل بلاي
+/// بيوصّل الكود (join=الكود). أول مرة التطبيق يفتح بنودّي العضو على صفحة المجموعة، وهو اللي بيدوس "انضم".
+Future<void> openInstallInvite() async {
+  if (!Platform.isAndroid || Prefs.instance.installReferrerChecked) return;
+  String? raw;
+  try {
+    raw = (await PlayInstallReferrer.installReferrer).installReferrer;
+  } catch (_) {
+    return; // جوجل بلاي مش متاح دلوقتي: نجرّب المرة الجاية.
+  }
+  await Prefs.instance.setInstallReferrerChecked();
+  if (raw == null) return;
+  final m = RegExp(r'(?:^|&)join=([A-Za-z0-9]{8})(?:&|$)').firstMatch(Uri.decodeComponent(raw));
+  if (m == null) return;
+  final target = '/join/${m.group(1)!.toUpperCase()}';
+  if (AuthService.instance.isSignedIn) {
+    appRouter.push(target);
+  } else {
+    _pendingLocation = target;
+  }
+}
 
 final appRouter = GoRouter(
   initialLocation: '/home',

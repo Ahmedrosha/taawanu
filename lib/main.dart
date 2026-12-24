@@ -7,6 +7,7 @@ import 'features/prayer/prayer_alerts.dart';
 import 'features/prayer/prayer_controller.dart';
 import 'firebase_options.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'router.dart';
 import 'services/auth_service.dart';
 import 'services/groups_service.dart';
 import 'services/home_widgets.dart';
@@ -62,4 +63,6 @@ Future<void> main() async {
   // مقارنة النسخة بآخر نسخة، وتسجيلها في حساب المستخدم.
   UpdateService.instance.start();
   runApp(const TaawanuApp());
+  // التطبيق اتنزّل من رابط دعوة على أندرويد: نفتح المجموعة (بعد أول فريم).
+  WidgetsBinding.instance.addPostFrameCallback((_) => openInstallInvite());
 }

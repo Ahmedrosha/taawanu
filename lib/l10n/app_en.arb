@@ -220,7 +220,7 @@
   },
   "invite": "Invite",
   "inviteInvalid": "This invite link isn't valid or has expired.",
-  "inviteMessage": "Assalamu alaikum! Join us in \"{group}\" on Taawanu. Your portion: {ward}.\n{link}",
+  "inviteMessage": "Assalamu alaikum! Join us in \"{group}\" on Taawanu. Your portion: {ward}.\nOpen the link. If you don't have the app yet, you'll find the download link there:\n{link}",
   "@inviteMessage": {
     "placeholders": {
       "group": {

@@ -13,6 +13,10 @@ class Prefs {
     instance = Prefs._(await SharedPreferences.getInstance());
   }
 
+  /// اتأكدنا من رابط جوجل بلاي اللي التطبيق اتنزّل منه (مرة واحدة بعد التنزيل).
+  bool get installReferrerChecked => _p.getBool('installReferrerChecked') ?? false;
+  Future<void> setInstallReferrerChecked() => _p.setBool('installReferrerChecked', true);
+
   Locale get locale => Locale(_p.getString('locale') ?? 'ar');
 
   /// system | light | dark
