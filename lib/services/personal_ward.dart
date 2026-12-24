@@ -426,6 +426,9 @@ class PersonalWard extends ChangeNotifier {
       days = [for (final x in days) if (!x.isBefore(from)) x];
       return (days, sp.remUnits ?? sp.units, current);
     }
+    // الفترة اللي اتضاف فيها: من يوم الإضافة بس (الأيام اللي قبلها مش متأخرة عليه).
+    final since = i.sinceDate;
+    if (since.isAfter(p.startOf(d))) days = [for (final x in days) if (!x.isBefore(since)) x];
     return (days, _surahsFor(sp, current).$2, current);
   }
 

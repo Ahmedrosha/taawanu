@@ -1402,6 +1402,7 @@
   "personalResplitRestartSub": "The whole portion, including what you read, is split again over the remaining days.",
   "personalResplitNext": "Starting next period",
   "personalResplitNextSub": "This period stays as it is; the new surahs join the equal split from the next period.",
+  "personalSplitStartsNext": "No reading days are left in this period, so the portion starts next period.",
   "reciterLowQuality": "Lower audio quality",
   "groupGone": "This group no longer exists, or you're no longer a member.",
   "backToGroups": "Back to groups",

@@ -75,7 +75,13 @@ String _daysLabel(AppLocalizations t, PersonalItem i, String locale) {
     return [
       p.isWeek ? t.personalOnceWeek : (p.hijri ? t.personalOnceHijriMonth : t.personalOnceMonth),
       if (i.isSplit) t.personalSplitShort,
-      if (i.days.isNotEmpty) [for (final d in i.days) DateFormat.E(locale).format(DateTime(2023, 1, 1 + d))].join(' · '),
+      // الأيام بترتيب الأسبوع من أوله (السبت افتراضيًا).
+      if (i.days.isNotEmpty)
+        [
+          for (var k = 0; k < 7; k++)
+            if (i.days.contains((p.weekStart - 1 + k) % 7 + 1))
+              DateFormat.E(locale).format(DateTime(2023, 1, 1 + (p.weekStart - 1 + k) % 7 + 1)),
+        ].join(' · '),
     ].join(' · ');
   }
   if (i.days.isEmpty) return t.personalEveryDay;
@@ -1027,7 +1033,10 @@ class _AddSheetState extends State<_AddSheet> {
     final label = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted);
     String wd(int d) => DateFormat.EEEE(locale).format(DateTime(2023, 1, 1 + d));
     final surahs = _surahsChosen;
-    final days = _period.readingDays(DateTime.now(), _chosenDays);
+    // الفترة دي: من النهارده لآخرها (الأيام اللي فاتت قبل الإضافة مش محسوبة).
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = [for (final d in _period.readingDays(today, _chosenDays)) if (!d.isBefore(today)) d];
     final unit = _unitFor(surahs, days.length);
     final segs = _split && surahs.isNotEmpty ? splitSegments(widget.quran, surahs, unit, days.length) : const <SplitSegment>[];
     final en = locale == 'en';
@@ -1087,6 +1096,8 @@ class _AddSheetState extends State<_AddSheet> {
               Text(t.personalQuartersTooFew, style: TextStyle(fontSize: 12, color: AppColors.statusLate, height: 1.6)),
             if (_sameSplit != null && surahs.isNotEmpty)
               Text(t.personalResplitNote, style: TextStyle(fontSize: 12, color: AppColors.statusLate, height: 1.6)),
+            if (surahs.isNotEmpty && days.isEmpty)
+              Text(t.personalSplitStartsNext, style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.6)),
             if (segs.isNotEmpty)
               Container(
                 margin: const EdgeInsets.only(top: 8),
@@ -1284,7 +1295,9 @@ class _AddSheetState extends State<_AddSheet> {
                             }
                             if (_periodic) {
                               final surahs = _surahsChosen;
-                              final days = _period.readingDays(DateTime.now(), _chosenDays).length;
+                              final now = DateTime.now();
+                              final today = DateTime(now.year, now.month, now.day);
+                              final days = [for (final d in _period.readingDays(today, _chosenDays)) if (!d.isBefore(today)) d].length;
                               if (_split) {
                                 final same = _sameSplit;
                                 if (same != null) {
@@ -1327,7 +1340,15 @@ class _AddSheetState extends State<_AddSheet> {
                                     since: personalDayKey(),
                                     remindAt: _remind,
                                     period: _period,
-                                    split: SplitPlan(surahs: surahs, unit: unit, units: splitUnitCount(widget.quran, surahs, unit)),
+                                    // الفترة دي بتتقسّم من النهارده لآخرها، والفترات الجاية على كل أيامها.
+                                    split: SplitPlan(
+                                      surahs: surahs,
+                                      unit: unit,
+                                      units: splitUnitCount(widget.quran, surahs, unit),
+                                      periodKey: personalDayKey(_period.startOf(today)),
+                                      fromDay: personalDayKey(today),
+                                      remUnits: splitUnitCount(widget.quran, surahs, unit),
+                                    ),
                                   ),
                                 ]);
                                 return;

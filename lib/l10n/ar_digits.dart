@@ -1713,6 +1713,8 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get personalResplitNextSub => _b.personalResplitNextSub;
   @override
+  String get personalSplitStartsNext => _b.personalSplitStartsNext;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;
