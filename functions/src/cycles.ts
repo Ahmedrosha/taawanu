@@ -347,9 +347,17 @@ async function maybeCompleteKhatma(groupId: string, cycleNo: number): Promise<vo
     }, { merge: true });
   }
   await writer.close();
+  // ختمة دورة فاتت اكتملت بقراية متأخرة: نقول رقمها عشان محدش يفتكرها الدورة الحالية.
+  const old = cycleNo !== g.currentCycle;
+  const ar = String(cycleNo).replace(/\d/g, (x) => '٠١٢٣٤٥٦٧٨٩'[Number(x)]);
   await notifyUsers(members.docs.map((m) => m.id), () => ({
-    ar: { title: g.name, body: 'الحمد لله، الختمة اكتملت. تقبل الله منكم.' },
-    en: { title: g.name, body: 'Alhamdulillah, the khatma is complete. May Allah accept it from you.' },
+    ar: { title: g.name, body: old ? `الحمد لله، ختمة الدورة ${ar} اكتملت. تقبل الله منكم.` : 'الحمد لله، الختمة اكتملت. تقبل الله منكم.' },
+    en: {
+      title: g.name,
+      body: old
+        ? `Alhamdulillah, the cycle ${cycleNo} khatma is complete. May Allah accept it from you.`
+        : 'Alhamdulillah, the khatma is complete. May Allah accept it from you.',
+    },
   }), { groupId, type: 'khatma' });
 }
 
