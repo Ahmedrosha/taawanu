@@ -1715,6 +1715,12 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get personalSplitStartsNext => _b.personalSplitStartsNext;
   @override
+  String get personalSplitLate => _b.personalSplitLate;
+  @override
+  String get personalSplitReview => _b.personalSplitReview;
+  @override
+  String personalSplitAt(int n, int total) => arDigits(_b.personalSplitAt(n, total));
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

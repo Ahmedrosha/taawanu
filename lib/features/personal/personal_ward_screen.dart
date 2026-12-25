@@ -130,11 +130,14 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _openRead({int? surah, int? ayah, bool goal = false}) async {
+  Future<void> _openRead({int? surah, int? ayah, bool goal = false, String? posKey}) async {
     final t = AppLocalizations.of(context);
-    await context.push('/read', extra: ReadRequest.personal(label: t.personalFreeMushaf, surah: surah, ayah: ayah, goal: goal));
+    await context.push('/read', extra: ReadRequest.personal(label: t.personalFreeMushaf, surah: surah, ayah: ayah, goal: goal, posKey: posKey));
     if (mounted) setState(() {});
   }
+
+  /// حتة خلصت من الورد المقسّم: مراجعة بس (مبتغيّرش مكانك ولا بتتحسب).
+  Future<void> _openReview(SplitSegment g) => _openRead(surah: g.fromSurah, ayah: g.fromAyah);
 
   Future<void> _openItem(PersonalItem i) async {
     final en = Localizations.localeOf(context).languageCode == 'en';
@@ -145,8 +148,9 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
       if (r == null) return;
       final segs = _ward.splitSegmentsOf(i, await _quran);
       if (segs.isEmpty || !mounted) return;
-      final a = segs[r.$1.clamp(0, segs.length - 1)];
-      return _openRead(surah: a.fromSurah, ayah: a.fromAyah);
+      final k = r.$1.clamp(0, segs.length - 1);
+      final a = segs[k];
+      return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, k));
     }
     if (i.isKhatma) {
       final r = _ward.khatmaToday(i);
@@ -315,7 +319,9 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
                   item: i,
                   child: i.isKhatma
                       ? _KhatmaTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onOpenRange: _openKhatma)
-                      : _ItemTile(item: i, title: personalItemTitle(t, i, q, _ward.adhkarCategories, en), locale: locale, onOpen: () => _openItem(i)),
+                      : i.isSplit && q != null
+                          ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onReview: _openReview)
+                          : _ItemTile(item: i, title: personalItemTitle(t, i, q, _ward.adhkarCategories, en), locale: locale, onOpen: () => _openItem(i)),
                 ),
               if (later.isNotEmpty) ...[
                 const SizedBox(height: 12),
@@ -328,6 +334,8 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
                     canTick: false,
                     child: i.isKhatma
                         ? _KhatmaTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onOpenRange: _openKhatma, dim: true)
+                        : i.isSplit && q != null
+                        ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () {}, onReview: _openReview, dim: true)
                         : _ItemTile(item: i, title: personalItemTitle(t, i, q, _ward.adhkarCategories, en), locale: locale, onOpen: () => _openItem(i), dim: true),
                   ),
               ],
@@ -1384,6 +1392,219 @@ class _AddSheetState extends State<_AddSheet> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// مكان القراءة الخاص بحتة من الورد المقسّم (في الفترة دي).
+String splitPosKey(PersonalItem i, int k) => 'sp${i.id}-${i.split?.periodKey ?? ''}-$k';
+
+/// الورد المقسّم: سطر بيقول انت فين ("اليوم ٣ من ٦")، وبيتفتح على أيام الفترة سطر سطر:
+/// اللي خلص عليه صح (يتفتح للمراجعة)، والحالي متميّز (يتفتح عند مكانك)، والجاي باهت ومبيتفتحش.
+class _SplitTile extends StatefulWidget {
+  const _SplitTile({
+    required this.item,
+    required this.quran,
+    required this.locale,
+    required this.onOpen,
+    required this.onReview,
+    this.dim = false,
+  });
+
+  final PersonalItem item;
+  final QuranData quran;
+  final String locale;
+  final VoidCallback onOpen;
+  final void Function(SplitSegment) onReview;
+  final bool dim;
+
+  /// القوايم المفتوحة (بتفضل زي ما سبتها طول ما التطبيق مفتوح).
+  static final expanded = <String>{};
+
+  @override
+  State<_SplitTile> createState() => _SplitTileState();
+}
+
+class _SplitTileState extends State<_SplitTile> {
+  bool get _open => _SplitTile.expanded.contains(widget.item.id);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final ward = PersonalWard.instance;
+    final i = widget.item;
+    final q = widget.quran;
+    final en = widget.locale == 'en';
+    final segs = ward.splitSegmentsOf(i, q);
+    final days = ward.splitDaysOf(i);
+    final doneCount = ward.splitDoneCount(i);
+    final today = ward.splitToday(i);
+    final todayKey = personalDayKey();
+    final doneToday = !widget.dim && ward.isDone(i);
+    // الحتت الحالية: من أول اللي ما اتقراش لحد النهارده (اللي فات قبل النهارده متأخر).
+    final (curFrom, curTo) = doneToday || today == null ? (-1, -2) : today;
+    final total = segs.length;
+    final names = [
+      for (final s in i.split!.surahs)
+        en ? q.surahNamesEn[s - 1] : q.surahNamesAr[s - 1].replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), ''),
+    ];
+    final where = total == 0
+        ? (i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth)
+        : doneCount >= total
+            ? (i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth)
+            : t.personalSplitAt(doneToday ? doneCount : curFrom + 1, total);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Material(
+        color: doneToday ? AppColors.doneTint : AppColors.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: doneToday ? AppColors.doneBorder : AppColors.border),
+          ),
+          child: Column(
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => setState(() => _open ? _SplitTile.expanded.remove(i.id) : _SplitTile.expanded.add(i.id)),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(3, 1, 4, 1),
+                  child: Row(
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: widget.dim || (today == null && !doneToday) ? null : () => ward.setDone(i, !doneToday),
+                        child: Padding(
+                          padding: const EdgeInsets.all(9),
+                          child: Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: doneToday ? AppColors.statusDone : Colors.transparent,
+                              border: Border.all(color: doneToday ? AppColors.statusDone : AppColors.mutedLine, width: 2),
+                            ),
+                            child: doneToday ? const Icon(Icons.check, size: 16, color: Colors.white) : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(names.join(en ? ', ' : '، '),
+                                style: TextStyle(fontWeight: FontWeight.w700, color: widget.dim ? AppColors.textMuted : AppColors.text)),
+                            Text('$where · ${_daysLabel(t, i, widget.locale)}', style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                            const SizedBox(height: 5),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(99),
+                              child: LinearProgressIndicator(
+                                value: total == 0 ? 1 : doneCount / total,
+                                minHeight: 5,
+                                backgroundColor: AppColors.border,
+                                color: AppColors.statusDone,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                          ],
+                        ),
+                      ),
+                      if (!doneToday && !widget.dim && today != null)
+                        InkWell(
+                          onTap: widget.onOpen,
+                          borderRadius: BorderRadius.circular(99),
+                          child: Container(
+                            margin: const EdgeInsetsDirectional.only(start: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(color: AppColors.sky, borderRadius: BorderRadius.circular(99)),
+                            child: Text(t.personalRead, style: TextStyle(fontSize: 11, color: AppColors.navy)),
+                          ),
+                        ),
+                      Icon(_open ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
+                      PopupMenuButton<String>(
+                        onSelected: (v) async {
+                          if (v == 'remove') return ward.remove(i.id);
+                          if (v == 'remindOff') return ward.setRemind(i.id, null);
+                          final m = await _pickRemindTime(context, i.remindAt);
+                          if (m != null) await ward.setRemind(i.id, m);
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'remind', child: Text(t.personalRemind)),
+                          if (i.remindAt != null) PopupMenuItem(value: 'remindOff', child: Text(t.personalRemindOff)),
+                          PopupMenuItem(value: 'remove', child: Text(t.personalRemove)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (_open)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                  child: Column(
+                    children: [
+                      for (var k = 0; k < total; k++)
+                        Builder(builder: (context) {
+                          final done = k < doneCount;
+                          final current = k >= curFrom && k <= curTo;
+                          final late = current && k < days.length && personalDayKey(days[k]) != todayKey && days[k].isBefore(DateTime.now());
+                          final day = k < days.length ? days[k] : null;
+                          final label = [
+                            if (day != null) '${DateFormat.E(widget.locale).format(day)} ${context.digits(day.day)}',
+                            splitRangeLabel(q, segs[k], en),
+                          ].join(': ');
+                          return InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: widget.dim
+                                ? null
+                                : done
+                                    ? () => widget.onReview(segs[k])
+                                    : current
+                                        ? widget.onOpen
+                                        : null,
+                            child: Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: current ? AppColors.sky.withValues(alpha: 0.35) : Colors.transparent,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: current ? AppColors.accent : Colors.transparent),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    done ? Icons.check_circle : (current ? Icons.play_circle_outline : Icons.radio_button_unchecked),
+                                    size: 18,
+                                    color: done ? AppColors.statusDone : (current ? AppColors.accent : AppColors.mutedLine),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      label,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: current ? FontWeight.w700 : FontWeight.w400,
+                                        color: done || current ? AppColors.text : AppColors.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                                  if (late) Text(t.personalSplitLate, style: TextStyle(fontSize: 11, color: AppColors.statusLate)),
+                                  if (done) Text(t.personalSplitReview, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

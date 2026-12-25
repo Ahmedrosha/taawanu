@@ -685,6 +685,8 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     if (r.personal && r.startSurah != null && q != null && !_launched) {
       _launched = true;
       // سورة من الورد الشخصي: لو وقفت جواها النهارده نكمّل من هناك، وإلا من أولها.
+      // حتة من الورد المقسّم: مكانها بتاعها لوحدها، فبنكمّل منه في أي يوم.
+      if (r.portionId != null && r.portionId!.startsWith('sp') && saved != null) return saved;
       if (r.portionId != null && saved != null && saved.surah == r.startSurah) {
         final at = Prefs.instance.readPositionAt(_posKey);
         final d = at == null ? null : DateTime.fromMillisecondsSinceEpoch(at), n = DateTime.now();

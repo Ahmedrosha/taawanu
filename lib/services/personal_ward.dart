@@ -438,6 +438,16 @@ class PersonalWard extends ChangeNotifier {
     return ({...sp.surahs, ...sp.next}.toList()..sort(), sp.nextUnits ?? sp.units);
   }
 
+  /// أيام القراءة اللي حتت الفترة دي متقسّمة عليها (الحتة رقم k = اليوم رقم k).
+  List<DateTime> splitDaysOf(PersonalItem i) => i.isSplit ? _splitDays(i, DateTime.now()).$1 : const [];
+
+  /// كام حتة اتقرت في الفترة دي.
+  int splitDoneCount(PersonalItem i) {
+    final sp = i.split;
+    if (sp == null || !i.isSplit) return 0;
+    return _splitDays(i, DateTime.now()).$3 ? sp.pos : 0;
+  }
+
   /// حتت الفترة اللي فيها [d] (على أيام القراءة).
   List<SplitSegment> splitSegmentsOf(PersonalItem i, QuranData q, [DateTime? d]) {
     final sp = i.split, p = i.period;

@@ -391,9 +391,10 @@ class ReadRequest {
 
   /// المصحف الحر: كل القرآن من غير حدود ولا تسجيل لمجموعة. [surah]/[ayah]: افتح عندها، وإلا آخر مكان وقفت عنده.
   /// [goal]: سورة من الورد الشخصي، مكانها بيتحفظ لوحده ومبيغيّرش مكانك في المصحف الحر.
-  factory ReadRequest.personal({required String label, int? surah, int? ayah, bool goal = false}) => ReadRequest(
+  /// [posKey]: مكان قراءة خاص بالحتة دي (حتة من الورد المقسّم)، بيتفتح عنده المرة الجاية.
+  factory ReadRequest.personal({required String label, int? surah, int? ayah, bool goal = false, String? posKey}) => ReadRequest(
         groupId: '_personal',
-        portionId: goal && surah != null ? 's$surah' : null,
+        portionId: posKey ?? (goal && surah != null ? 's$surah' : null),
         groupName: label,
         fromQuarter: 1,
         toQuarter: 240,
