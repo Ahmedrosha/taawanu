@@ -1,0 +1,31 @@
+name: Khatma check
+
+# يدوي: الختمات اللي اكتملت في آخر ساعات — رقم الدورة والأوقات بس، من غير بيانات شخصية.
+on:
+  workflow_dispatch:
+    inputs:
+      hours:
+        description: "آخر كام ساعة"
+        required: false
+        default: "6"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Service account from secrets
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: mkdir -p "$RUNNER_TEMP/ac" && cd "$RUNNER_TEMP/ac" && npm init -y >/dev/null && npm install --silent firebase-admin
+      - name: Check
+        env:
+          NODE_PATH: ${{ runner.temp }}/ac/node_modules
+          HOURS: ${{ inputs.hours }}
+        run: node tools/khatma_check.js
