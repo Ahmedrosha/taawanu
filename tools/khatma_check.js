@@ -1,7 +1,8 @@
 // يطلع الختمات اللي اكتملت في آخر ساعات (من غير أسماء ولا معرّفات).
-const admin = require('firebase-admin');
-admin.initializeApp();
-const db = admin.firestore();
+const { initializeApp } = require('firebase-admin/app');
+const { getFirestore } = require('firebase-admin/firestore');
+initializeApp({ projectId: 'taawanu-4ca70' });
+const db = getFirestore();
 const HOURS = Number(process.env.HOURS || 6);
 (async () => {
   const since = Date.now() - HOURS * 3600e3;
