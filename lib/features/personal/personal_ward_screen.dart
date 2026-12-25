@@ -33,13 +33,12 @@ String personalItemTitle(AppLocalizations t, PersonalItem i, QuranData? q, List<
   }
   if (i.isSplit) {
     final w = PersonalWard.instance;
-    final r = w.splitToday(i);
-    if (r == null) return i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth;
+    final k = w.splitCurrent(i);
+    if (k == null) return i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth;
     if (q == null) return '…';
     final segs = w.splitSegmentsOf(i, q);
-    if (segs.isEmpty) return '…';
-    final a = segs[r.$1.clamp(0, segs.length - 1)], b = segs[r.$2.clamp(0, segs.length - 1)];
-    return splitRangeLabel(q, SplitSegment(a.fromSurah, a.fromAyah, b.toSurah, b.toAyah), en);
+    if (k >= segs.length) return '…';
+    return splitRangeLabel(q, segs[k], en);
   }
   if (i.isSurah) {
     final names = q == null ? null : (en ? q.surahNamesEn : q.surahNamesAr);
@@ -144,11 +143,10 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     final t = AppLocalizations.of(context);
     if (i.isSurah) return _openRead(surah: i.surah, goal: true);
     if (i.isSplit) {
-      final r = _ward.splitToday(i);
-      if (r == null) return;
+      final k = _ward.splitCurrent(i);
+      if (k == null) return;
       final segs = _ward.splitSegmentsOf(i, await _quran);
-      if (segs.isEmpty || !mounted) return;
-      final k = r.$1.clamp(0, segs.length - 1);
+      if (k >= segs.length || !mounted) return;
       final a = segs[k];
       return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, k));
     }
@@ -1440,12 +1438,11 @@ class _SplitTileState extends State<_SplitTile> {
     final en = widget.locale == 'en';
     final segs = ward.splitSegmentsOf(i, q);
     final days = ward.splitDaysOf(i);
-    final doneCount = ward.splitDoneCount(i);
-    final today = ward.splitToday(i);
-    final todayKey = personalDayKey();
+    final st = ward.splitState(i);
+    final doneCount = st?.$1 ?? 0;
+    final todayIdx = st?.$2;
+    final current = ward.splitCurrent(i);
     final doneToday = !widget.dim && ward.isDone(i);
-    // الحتت الحالية: من أول اللي ما اتقراش لحد النهارده (اللي فات قبل النهارده متأخر).
-    final (curFrom, curTo) = doneToday || today == null ? (-1, -2) : today;
     final total = segs.length;
     final names = [
       for (final s in i.split!.surahs)
@@ -1455,7 +1452,9 @@ class _SplitTileState extends State<_SplitTile> {
         ? (i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth)
         : doneCount >= total
             ? (i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth)
-            : t.personalSplitAt(doneToday ? doneCount : curFrom + 1, total);
+            : doneToday
+                ? t.personalSplitTodayDone(doneCount, total)
+                : t.personalSplitAt((current ?? 0) + 1, total);
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: Material(
@@ -1477,7 +1476,7 @@ class _SplitTileState extends State<_SplitTile> {
                     children: [
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: widget.dim || (today == null && !doneToday) ? null : () => ward.setDone(i, !doneToday),
+                        onTap: widget.dim || (todayIdx == null && !doneToday) ? null : () => ward.setDone(i, !doneToday),
                         child: Padding(
                           padding: const EdgeInsets.all(9),
                           child: Container(
@@ -1514,7 +1513,7 @@ class _SplitTileState extends State<_SplitTile> {
                           ],
                         ),
                       ),
-                      if (!doneToday && !widget.dim && today != null)
+                      if (!widget.dim && current != null)
                         InkWell(
                           onTap: widget.onOpen,
                           borderRadius: BorderRadius.circular(99),
@@ -1551,8 +1550,10 @@ class _SplitTileState extends State<_SplitTile> {
                       for (var k = 0; k < total; k++)
                         Builder(builder: (context) {
                           final done = k < doneCount;
-                          final current = k >= curFrom && k <= curTo;
-                          final late = current && k < days.length && personalDayKey(days[k]) != todayKey && days[k].isBefore(DateTime.now());
+                          final isCurrent = k == current;
+                          // نصيب يوم فات ولسه ما اتقراش.
+                          final late = !done && todayIdx != null && k < todayIdx;
+                          final isToday = k == todayIdx;
                           final day = k < days.length ? days[k] : null;
                           final label = [
                             if (day != null) '${DateFormat.E(widget.locale).format(day)} ${context.digits(day.day)}',
@@ -1564,23 +1565,28 @@ class _SplitTileState extends State<_SplitTile> {
                                 ? null
                                 : done
                                     ? () => widget.onReview(segs[k])
-                                    : current
+                                    : isCurrent
                                         ? widget.onOpen
                                         : null,
                             child: Container(
                               margin: const EdgeInsets.only(top: 4),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                               decoration: BoxDecoration(
-                                color: current ? AppColors.sky.withValues(alpha: 0.35) : Colors.transparent,
+                                color: isCurrent ? AppColors.sky.withValues(alpha: 0.35) : Colors.transparent,
                                 borderRadius: BorderRadius.circular(10),
-                                border: Border.all(color: current ? AppColors.accent : Colors.transparent),
+                                border: Border.all(color: isCurrent ? AppColors.accent : Colors.transparent),
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    done ? Icons.check_circle : (current ? Icons.play_circle_outline : Icons.radio_button_unchecked),
-                                    size: 18,
-                                    color: done ? AppColors.statusDone : (current ? AppColors.accent : AppColors.mutedLine),
+                                  // الحالية: دايرة تعلّمها بإيدك (للي بيقرا من مصحف ورق)، واللي خلص عليه صح.
+                                  GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: isCurrent && !widget.dim ? () => ward.splitAdvance(i, k + 1) : null,
+                                    child: Icon(
+                                      done ? Icons.check_circle : (isCurrent ? Icons.radio_button_unchecked : Icons.lock_outline),
+                                      size: isCurrent ? 22 : 18,
+                                      color: done ? AppColors.statusDone : (isCurrent ? AppColors.accent : AppColors.mutedLine),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Expanded(
@@ -1588,12 +1594,14 @@ class _SplitTileState extends State<_SplitTile> {
                                       label,
                                       style: TextStyle(
                                         fontSize: 13,
-                                        fontWeight: current ? FontWeight.w700 : FontWeight.w400,
-                                        color: done || current ? AppColors.text : AppColors.textMuted,
+                                        fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w400,
+                                        color: done || isCurrent ? AppColors.text : AppColors.textMuted,
                                       ),
                                     ),
                                   ),
                                   if (late) Text(t.personalSplitLate, style: TextStyle(fontSize: 11, color: AppColors.statusLate)),
+                                  if (isToday && !done && !late)
+                                    Text(t.personalSplitToday, style: TextStyle(fontSize: 11, color: AppColors.accent)),
                                   if (done) Text(t.personalSplitReview, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
                                 ],
                               ),
