@@ -1,0 +1,35 @@
+name: TestFlight crash
+
+# يدوي: بيجيب تقرير كراش من TestFlight ويطبعه مشفّر بـ tools/report_pubkey.pem (الريبو عام).
+on:
+  workflow_dispatch:
+    inputs:
+      crash_id:
+        description: "رقم الكراش (آخر جزء من لينك App Store Connect)"
+        required: true
+
+jobs:
+  crash:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and encrypt
+        env:
+          KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          CRASH_ID: ${{ inputs.crash_id }}
+        run: |
+          KEY_PATH="$RUNNER_TEMP/AuthKey_${KEY_ID}.p8"
+          printf '%s\n' "$PRIVATE_KEY" > "$KEY_PATH"
+          export KEY_PATH OUT="$RUNNER_TEMP/crash.json"
+          python3 -m venv "$RUNNER_TEMP/asc" && "$RUNNER_TEMP/asc/bin/pip" -q install 'pyjwt[crypto]'
+          "$RUNNER_TEMP/asc/bin/python" tools/asc_crash.py
+          rm -f "$KEY_PATH"
+          mkdir -p "$RUNNER_TEMP/out"
+          openssl rand -out "$RUNNER_TEMP/k.bin" 32
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in "$OUT" -out "$RUNNER_TEMP/out/report.enc" -pass "file:$RUNNER_TEMP/k.bin"
+          openssl pkeyutl -encrypt -pubin -inkey tools/report_pubkey.pem -pkeyopt rsa_padding_mode:oaep -in "$RUNNER_TEMP/k.bin" -out "$RUNNER_TEMP/out/key.enc"
+          shred -u "$OUT" "$RUNNER_TEMP/k.bin"
+          echo "KEY_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/key.enc"; echo; echo "KEY_END"
+          echo "DATA_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/report.enc"; echo; echo "DATA_END"
