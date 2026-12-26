@@ -493,6 +493,9 @@ class _Swipe extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
           content: Text(t.personalDeleted),
           action: SnackBarAction(label: t.undo, onPressed: () => ward.add(item, at: at)),
+          // مع زرار "تراجع" فلاتر بيسيبها واقفة، فبنخليها تختفي لوحدها بعد ٥ ثواني.
+          duration: const Duration(seconds: 5),
+          persist: false,
         ));
       },
       child: child,
@@ -549,6 +552,9 @@ class _ReorderList extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                       content: Text(t.personalDeleted),
                       action: SnackBarAction(label: t.undo, onPressed: () => ward.add(i, at: k)),
+                      // مع زرار "تراجع" فلاتر بيسيبها واقفة، فبنخليها تختفي لوحدها بعد ٥ ثواني.
+                      duration: const Duration(seconds: 5),
+                      persist: false,
                     ));
                   },
                 ),
