@@ -1739,6 +1739,44 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String personalWardOpened(String ward) => arDigits(_b.personalWardOpened(ward));
   @override
+  String get personalEditSurahs => _b.personalEditSurahs;
+  @override
+  String get personalEditTitle => _b.personalEditTitle;
+  @override
+  String get personalEditHint => _b.personalEditHint;
+  @override
+  String get personalEditNeedOne => _b.personalEditNeedOne;
+  @override
+  String get personalEditNext => _b.personalEditNext;
+  @override
+  String get personalEditBack => _b.personalEditBack;
+  @override
+  String get personalEditHow => _b.personalEditHow;
+  @override
+  String get personalEditRestSub => _b.personalEditRestSub;
+  @override
+  String get personalEditRestartSub => _b.personalEditRestartSub;
+  @override
+  String get personalEditNextSub => _b.personalEditNextSub;
+  @override
+  String get personalEditConfirmTitle => _b.personalEditConfirmTitle;
+  @override
+  String personalEditAdded(String names) => arDigits(_b.personalEditAdded(names));
+  @override
+  String personalEditRemoved(String names) => arDigits(_b.personalEditRemoved(names));
+  @override
+  String get personalEditRemovedNote => _b.personalEditRemovedNote;
+  @override
+  String get personalEditRestExplain => _b.personalEditRestExplain;
+  @override
+  String get personalEditRestartExplain => _b.personalEditRestartExplain;
+  @override
+  String personalEditNextExplainWeek(String names) => arDigits(_b.personalEditNextExplainWeek(names));
+  @override
+  String personalEditNextExplainMonth(String names) => arDigits(_b.personalEditNextExplainMonth(names));
+  @override
+  String get personalEditNothingLeft => _b.personalEditNothingLeft;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

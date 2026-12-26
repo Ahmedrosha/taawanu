@@ -36,9 +36,9 @@ String personalItemTitle(AppLocalizations t, PersonalItem i, QuranData? q, List<
     final k = w.splitCurrent(i);
     if (k == null) return i.period!.isWeek ? t.personalSplitDoneWeek : t.personalSplitDoneMonth;
     if (q == null) return '…';
-    final segs = w.splitSegmentsOf(i, q);
-    if (k >= segs.length) return '…';
-    return splitRangeLabel(q, segs[k], en);
+    final lines = w.splitLines(i);
+    if (k >= lines.length) return '…';
+    return splitRangeLabel(q, lines[k].seg, en);
   }
   if (i.isSurah) {
     final names = q == null ? null : (en ? q.surahNamesEn : q.surahNamesAr);
@@ -145,12 +145,13 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     final t = AppLocalizations.of(context);
     if (i.isSurah) return _openRead(surah: i.surah, goal: true);
     if (i.isSplit) {
+      _ward.attachQuran(await _quran);
       final k = _ward.splitCurrent(i);
       if (k == null) return;
-      final segs = _ward.splitSegmentsOf(i, await _quran);
-      if (k >= segs.length || !mounted) return;
-      final a = segs[k];
-      return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, k), splitId: i.id, splitK: k);
+      final lines = _ward.splitLines(i);
+      if (k >= lines.length || !mounted) return;
+      final a = lines[k].seg;
+      return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, a), splitId: i.id, splitK: k);
     }
     if (i.isKhatma) {
       final r = _ward.khatmaToday(i);
@@ -162,6 +163,22 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => DhikrListScreen(title: personalItemTitle(t, i, null, _ward.adhkarCategories, en), sections: [cat]),
     ));
+    if (mounted) setState(() {});
+  }
+
+  /// تعديل سور الورد المقسّم (إضافة أو شيل): تختار السور، وبعدها إزاي يتقسّم، وبعدها تأكيد.
+  Future<void> _editSplit(PersonalItem i, QuranData q) async {
+    _ward.attachQuran(q);
+    final base = i.split!.nextSurahs ?? i.split!.surahs;
+    final picked = await showModalBottomSheet<List<int>>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _EditSurahsSheet(quran: q, initial: base),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.length == base.length && picked.every(base.contains)) return;
+    await confirmSplitEdit(context, i, picked, q);
     if (mounted) setState(() {});
   }
 
@@ -320,7 +337,7 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
                   child: i.isKhatma
                       ? _KhatmaTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onOpenRange: _openKhatma)
                       : i.isSplit && q != null
-                          ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onReview: _openReview)
+                          ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onReview: _openReview, onEdit: () => _editSplit(i, q))
                           : _ItemTile(item: i, title: personalItemTitle(t, i, q, _ward.adhkarCategories, en), locale: locale, onOpen: () => _openItem(i)),
                 ),
               if (later.isNotEmpty) ...[
@@ -335,7 +352,7 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
                     child: i.isKhatma
                         ? _KhatmaTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onOpenRange: _openKhatma, dim: true)
                         : i.isSplit && q != null
-                        ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () {}, onReview: _openReview, dim: true)
+                        ? _SplitTile(item: i, quran: q, locale: locale, onOpen: () => _openItem(i), onReview: _openReview, onEdit: () => _editSplit(i, q), dim: true)
                         : _ItemTile(item: i, title: personalItemTitle(t, i, q, _ward.adhkarCategories, en), locale: locale, onOpen: () => _openItem(i), dim: true),
                   ),
               ],
@@ -1315,32 +1332,10 @@ class _AddSheetState extends State<_AddSheet> {
                               if (_split) {
                                 final same = _sameSplit;
                                 if (same != null) {
-                                  // ورد مقسّم موجود بنفس الفترة: السور بتتضاف عليه، وبيتقسّم من أول وجديد.
-                                  // بيختار: من الأول، ولا الباقي على الأيام اللي فاضلة، ولا من الفترة الجاية.
-                                  Widget opt(BuildContext c, String v, String title, String sub) => ListTile(
-                                        contentPadding: EdgeInsets.zero,
-                                        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-                                        subtitle: Text(sub, style: const TextStyle(height: 1.5)),
-                                        onTap: () => Navigator.pop(c, v),
-                                      );
-                                  final mode = await showDialog<String>(
-                                    context: context,
-                                    builder: (c) => AlertDialog(
-                                      title: Text(t.personalResplitTitle),
-                                      content: Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          opt(c, 'rest', t.personalResplitRest, t.personalResplitRestSub),
-                                          opt(c, 'restart', t.personalResplitRestart, t.personalResplitRestartSub),
-                                          opt(c, 'next', t.personalResplitNext, t.personalResplitNextSub),
-                                        ],
-                                      ),
-                                      actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(t.cancel))],
-                                    ),
-                                  );
-                                  if (mode == null || !context.mounted) return;
-                                  await PersonalWard.instance.resplit(same, surahs, widget.quran, mode);
-                                  if (context.mounted) Navigator.pop(context, const <PersonalItem>[]);
+                                  // ورد مقسّم موجود بنفس الفترة: السور بتتضاف عليه. بيختار إزاي يتقسّم، وبعدها تأكيد.
+                                  final base = same.split!.nextSurahs ?? same.split!.surahs;
+                                  final ok = await confirmSplitEdit(context, same, [...base, ...surahs], widget.quran);
+                                  if (ok && context.mounted) Navigator.pop(context, const <PersonalItem>[]);
                                   return;
                                 }
                                 final unit = _unitFor(surahs, days);
@@ -1355,14 +1350,7 @@ class _AddSheetState extends State<_AddSheet> {
                                     remindAt: _remind,
                                     period: _period,
                                     // الفترة دي بتتقسّم من النهارده لآخرها، والفترات الجاية على كل أيامها.
-                                    split: SplitPlan(
-                                      surahs: surahs,
-                                      unit: unit,
-                                      units: splitUnitCount(widget.quran, surahs, unit),
-                                      periodKey: personalDayKey(_period.startOf(today)),
-                                      fromDay: personalDayKey(today),
-                                      remUnits: splitUnitCount(widget.quran, surahs, unit),
-                                    ),
+                                    split: splitCreate(widget.quran, surahs, unit, _period, _chosenDays, today),
                                   ),
                                 ]);
                                 return;
@@ -1406,7 +1394,8 @@ class _AddSheetState extends State<_AddSheet> {
 
 
 /// مكان القراءة الخاص بحتة من الورد المقسّم (في الفترة دي).
-String splitPosKey(PersonalItem i, int k) => 'sp${i.id}-${i.split?.periodKey ?? ''}-$k';
+/// مفتاح مكان القراءة لسطر في الورد المقسّم: بأول آية فيه (فيفضل صح لو السطور اتعدّلت).
+String splitPosKey(PersonalItem i, SplitSegment g) => 'sp${i.id}-${i.split?.periodKey ?? ''}-${g.fromSurah}.${g.fromAyah}';
 
 /// الورد المقسّم: سطر بيقول انت فين ("اليوم ٣ من ٦")، وبيتفتح على أيام الفترة سطر سطر:
 /// اللي خلص عليه صح (يتفتح للمراجعة)، والحالي متميّز (يتفتح عند مكانك)، والجاي باهت ومبيتفتحش.
@@ -1417,6 +1406,7 @@ class _SplitTile extends StatefulWidget {
     required this.locale,
     required this.onOpen,
     required this.onReview,
+    required this.onEdit,
     this.dim = false,
   });
 
@@ -1425,6 +1415,9 @@ class _SplitTile extends StatefulWidget {
   final String locale;
   final VoidCallback onOpen;
   final void Function(SplitSegment) onReview;
+  final VoidCallback onEdit;
+
+  /// تحت "مش مطلوب النهارده": اللون أهدى بس، والسطر الحالي لسه بيتفتح (القراية قدّام مسموحة).
   final bool dim;
 
   /// القوايم المفتوحة (بتفضل زي ما سبتها طول ما التطبيق مفتوح).
@@ -1444,14 +1437,15 @@ class _SplitTileState extends State<_SplitTile> {
     final i = widget.item;
     final q = widget.quran;
     final en = widget.locale == 'en';
-    final segs = ward.splitSegmentsOf(i, q);
-    final days = ward.splitDaysOf(i);
+    ward.attachQuran(q);
+    final lines = ward.splitLines(i);
     final st = ward.splitState(i);
     final doneCount = st?.$1 ?? 0;
-    final todayIdx = st?.$2;
     final current = ward.splitCurrent(i);
-    final doneToday = !widget.dim && ward.isDone(i);
-    final total = segs.length;
+    final doneToday = ward.isDone(i);
+    final total = lines.length;
+    final now = DateTime.now();
+    final todayDate = DateTime(now.year, now.month, now.day);
     final names = [
       for (final s in i.split!.surahs)
         en ? q.surahNamesEn[s - 1] : q.surahNamesAr[s - 1].replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), ''),
@@ -1484,7 +1478,7 @@ class _SplitTileState extends State<_SplitTile> {
                     children: [
                       GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: widget.dim || (todayIdx == null && !doneToday) ? null : () => ward.setDone(i, !doneToday),
+                        onTap: current == null && !doneToday ? null : () => ward.setDone(i, !doneToday),
                         child: Padding(
                           padding: const EdgeInsets.all(9),
                           child: Container(
@@ -1521,7 +1515,7 @@ class _SplitTileState extends State<_SplitTile> {
                           ],
                         ),
                       ),
-                      if (!widget.dim && current != null)
+                      if (current != null)
                         InkWell(
                           onTap: widget.onOpen,
                           borderRadius: BorderRadius.circular(99),
@@ -1535,12 +1529,14 @@ class _SplitTileState extends State<_SplitTile> {
                       Icon(_open ? Icons.expand_less : Icons.expand_more, color: AppColors.textMuted),
                       PopupMenuButton<String>(
                         onSelected: (v) async {
+                          if (v == 'edit') return widget.onEdit();
                           if (v == 'remove') return ward.remove(i.id);
                           if (v == 'remindOff') return ward.setRemind(i.id, null);
                           final m = await _pickRemindTime(context, i.remindAt);
                           if (m != null) await ward.setRemind(i.id, m);
                         },
                         itemBuilder: (_) => [
+                          PopupMenuItem(value: 'edit', child: Text(t.personalEditSurahs)),
                           PopupMenuItem(value: 'remind', child: Text(t.personalRemind)),
                           if (i.remindAt != null) PopupMenuItem(value: 'remindOff', child: Text(t.personalRemindOff)),
                           PopupMenuItem(value: 'remove', child: Text(t.personalRemove)),
@@ -1560,22 +1556,18 @@ class _SplitTileState extends State<_SplitTile> {
                           final done = k < doneCount;
                           final isCurrent = k == current;
                           // نصيب يوم فات ولسه ما اتقراش.
-                          final late = !done && todayIdx != null && k < todayIdx;
-                          final isToday = k == todayIdx;
-                          final day = k < days.length ? days[k] : null;
-                          final label = [
-                            if (day != null) '${DateFormat.E(widget.locale).format(day)} ${context.digits(day.day)}',
-                            splitRangeLabel(q, segs[k], en),
-                          ].join(': ');
+                          final day = lines[k].date;
+                          final late = !done && day.isBefore(todayDate);
+                          final isToday = day == todayDate;
+                          final label = '${DateFormat.E(widget.locale).format(day)} ${context.digits(day.day)}: '
+                              '${splitRangeLabel(q, lines[k].seg, en)}';
                           return InkWell(
                             borderRadius: BorderRadius.circular(10),
-                            onTap: widget.dim
-                                ? null
-                                : done
-                                    ? () => widget.onReview(segs[k])
-                                    : isCurrent
-                                        ? widget.onOpen
-                                        : null,
+                            onTap: done
+                                ? () => widget.onReview(lines[k].seg)
+                                : isCurrent
+                                    ? widget.onOpen
+                                    : null,
                             child: Container(
                               margin: const EdgeInsets.only(top: 4),
                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
@@ -1589,7 +1581,7 @@ class _SplitTileState extends State<_SplitTile> {
                                   // الحالية: دايرة تعلّمها بإيدك (للي بيقرا من مصحف ورق)، واللي خلص عليه صح.
                                   GestureDetector(
                                     behavior: HitTestBehavior.opaque,
-                                    onTap: isCurrent && !widget.dim ? () => ward.splitAdvance(i, k + 1) : null,
+                                    onTap: isCurrent ? () => ward.splitAdvance(i, k + 1) : null,
                                     child: Icon(
                                       done ? Icons.check_circle : (isCurrent ? Icons.radio_button_unchecked : Icons.lock_outline),
                                       size: isCurrent ? 22 : 18,
@@ -1621,6 +1613,201 @@ class _SplitTileState extends State<_SplitTile> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+
+/// اسم السورة من غير كلمة "سورة".
+String _surahShort(QuranData q, int s, bool en) =>
+    en ? q.surahNamesEn[s - 1] : q.surahNamesAr[s - 1].replaceFirst(RegExp(r'^(سُوْرَةُ|سورة)\s*'), '');
+
+/// تعديل سور ورد مقسّم: يختار إزاي يتقسّم (٣ اختيارات)، وبعدها رسالة تأكيد بتشرح اللي هيحصل بالظبط.
+/// بيرجّع true لو التعديل اتنفّذ.
+Future<bool> confirmSplitEdit(BuildContext context, PersonalItem item, List<int> newSurahs, QuranData q) async {
+  final ward = PersonalWard.instance;
+  ward.attachQuran(q);
+  final t = AppLocalizations.of(context);
+  final locale = Localizations.localeOf(context).languageCode;
+  final en = locale == 'en';
+  final sorted = {...newSurahs}.toList()..sort();
+  final base = item.split!.nextSurahs ?? item.split!.surahs;
+  final added = [for (final s in sorted) if (!base.contains(s)) s];
+  final removed = [for (final s in base) if (!sorted.contains(s)) s];
+  String names(List<int> l) => [for (final s in l) _surahShort(q, s, en)].join(en ? ', ' : '، ');
+  while (true) {
+    if (!context.mounted) return false;
+    Widget opt(BuildContext c, String v, String title, String sub) => ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(sub, style: const TextStyle(height: 1.5)),
+          onTap: () => Navigator.pop(c, v),
+        );
+    final mode = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t.personalEditHow),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              opt(c, 'rest', t.personalResplitRest, t.personalEditRestSub),
+              opt(c, 'restart', t.personalResplitRestart, t.personalEditRestartSub),
+              opt(c, 'next', t.personalResplitNext, t.personalEditNextSub),
+            ],
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: Text(t.cancel))],
+      ),
+    );
+    if (mode == null || !context.mounted) return false;
+    final plan = ward.previewSplitEdit(item, sorted, mode);
+    if (plan == null) return false;
+    final lines = plan.lines ?? const <SplitLine>[];
+    final small = TextStyle(fontSize: 13, height: 1.6, color: AppColors.text);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(t.personalEditConfirmTitle),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (added.isNotEmpty) Text(t.personalEditAdded(names(added)), style: small.copyWith(fontWeight: FontWeight.w700)),
+              if (removed.isNotEmpty) ...[
+                Text(t.personalEditRemoved(names(removed)), style: small.copyWith(fontWeight: FontWeight.w700)),
+                if (mode != 'next') Text(t.personalEditRemovedNote, style: small.copyWith(color: AppColors.statusLate)),
+              ],
+              const SizedBox(height: 8),
+              if (mode == 'next')
+                Text(item.period!.isWeek ? t.personalEditNextExplainWeek(names(sorted)) : t.personalEditNextExplainMonth(names(sorted)),
+                    style: small)
+              else ...[
+                Text(mode == 'rest' ? t.personalEditRestExplain : t.personalEditRestartExplain, style: small),
+                const SizedBox(height: 6),
+                if (lines.isEmpty) Text(t.personalEditNothingLeft, style: small),
+                for (var k = 0; k < lines.length; k++)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(k < plan.pos ? Icons.check_circle : Icons.radio_button_unchecked,
+                            size: 16, color: k < plan.pos ? AppColors.statusDone : AppColors.mutedLine),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${DateFormat.E(locale).format(lines[k].date)} ${c.digits(lines[k].date.day)}: '
+                            '${splitRangeLabel(q, lines[k].seg, en)}',
+                            style: small,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t.personalEditBack)),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t.confirm)),
+        ],
+      ),
+    );
+    if (ok == null) return false;
+    if (!ok) continue;
+    await ward.editSplit(item, sorted, mode);
+    return true;
+  }
+}
+
+/// اختيار سور الورد المقسّم: علّم اللي عايزه، وشيل العلامة من اللي عايز تشيله.
+class _EditSurahsSheet extends StatefulWidget {
+  const _EditSurahsSheet({required this.quran, required this.initial});
+
+  final QuranData quran;
+  final List<int> initial;
+
+  @override
+  State<_EditSurahsSheet> createState() => _EditSurahsSheetState();
+}
+
+class _EditSurahsSheetState extends State<_EditSurahsSheet> {
+  late final Set<int> _on = {...widget.initial};
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final en = Localizations.localeOf(context).languageCode == 'en';
+    final names = en ? widget.quran.surahNamesEn : widget.quran.surahNamesAr;
+    final key = normalizeArabic(_q.trim().toLowerCase());
+    // سور الورد فوق، وبعدها الباقي.
+    final order = [
+      ...(widget.initial.toList()..sort()),
+      for (var s = 1; s <= names.length; s++) if (!widget.initial.contains(s)) s,
+    ];
+    final changed = !(_on.length == widget.initial.length && _on.every(widget.initial.contains));
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.8,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(t.personalEditTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(t.personalEditHint, style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.6)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: TextField(
+                decoration: InputDecoration(hintText: t.personalSearchSurah, prefixIcon: const Icon(Icons.search)),
+                onChanged: (v) => setState(() => _q = v),
+              ),
+            ),
+            Expanded(
+              child: ListView(
+                children: [
+                  for (final s in order)
+                    if (key.isEmpty || normalizeArabic(names[s - 1].toLowerCase()).contains(key) || '$s' == key)
+                      CheckboxListTile(
+                        value: _on.contains(s),
+                        secondary: Text(context.digits(s), style: TextStyle(color: AppColors.textMuted)),
+                        title: Text(names[s - 1]),
+                        controlAffinity: ListTileControlAffinity.trailing,
+                        onChanged: (v) => setState(() => v == true ? _on.add(s) : _on.remove(s)),
+                      ),
+                ],
+              ),
+            ),
+            if (_on.isEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(t.personalEditNeedOne, style: TextStyle(fontSize: 12, color: AppColors.statusLate)),
+              ),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: _on.isEmpty || !changed ? null : () => Navigator.pop(context, _on.toList()..sort()),
+                    child: Text(t.personalEditNext),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

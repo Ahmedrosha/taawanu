@@ -1763,44 +1763,47 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
           ),
       ];
 
+  /// اسم ورد السطر [k]: "ورد النهارده" لو يومه جه (النهارده أو متأخر)، وإلا "ورد الأحد".
+  String _wardName(AppLocalizations t, List<SplitLine> lines, int k) {
+    final n = DateTime.now();
+    final today = DateTime(n.year, n.month, n.day);
+    if (k >= lines.length || !lines[k].date.isAfter(today)) return t.personalWardToday;
+    return t.personalWardOfDay(DateFormat.EEEE(Localizations.localeOf(context).toString()).format(lines[k].date));
+  }
+
   /// ورد اليوم في الورد المقسّم: لحد فين، وزرار "خلصت ورد النهارده" (أو إنه خلص، وكمّل على اللي بعده).
   Widget? _splitControls(AppLocalizations t) {
     final i = _splitItem, k = r.splitK, q = _pageQuran ?? _textQuran;
     if (i == null || k == null || q == null) return null;
     final ward = PersonalWard.instance;
-    final segs = ward.splitSegmentsOf(i, q);
-    if (k >= segs.length) return null;
+    ward.attachQuran(q);
+    final lines = ward.splitLines(i);
+    if (k >= lines.length) return null;
     final en = Localizations.localeOf(context).languageCode == 'en';
-    final locale = Localizations.localeOf(context).toString();
-    final days = ward.splitDaysOf(i);
-    final todayIdx = ward.splitState(i)?.$2;
-    String dayName(int n) => n < days.length ? DateFormat.EEEE(locale).format(days[n]) : '';
-    String wardOf(int n) => todayIdx != null && n <= todayIdx ? t.personalWardToday : t.personalWardOfDay(dayName(n));
     final cur = ward.splitCurrent(i);
     final done = cur == null || cur > k;
-    final hasNext = k + 1 < segs.length;
     return Padding(
       padding: const EdgeInsets.only(left: 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(t.personalWardRange(wardOf(k), splitRangeLabel(q, segs[k], en)),
+          Text(t.personalWardRange(_wardName(t, lines, k), splitRangeLabel(q, lines[k].seg, en)),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
           const SizedBox(height: 6),
           if (!done)
-            FilledButton(onPressed: () => _finishSplit(i, k), child: Text(t.personalFinishWard(wardOf(k))))
+            FilledButton(onPressed: () => _finishSplit(i, k), child: Text(t.personalFinishWard(_wardName(t, lines, k))))
           else ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.check_circle, color: AppColors.statusDone),
                 const SizedBox(width: 6),
-                Text(t.personalWardDone(wardOf(k)), style: TextStyle(color: AppColors.statusDone, fontWeight: FontWeight.w700)),
+                Text(t.personalWardDone(_wardName(t, lines, k)), style: TextStyle(color: AppColors.statusDone, fontWeight: FontWeight.w700)),
               ],
             ),
-            if (hasNext && cur == k + 1)
-              TextButton(onPressed: () => _openSplit(i, k + 1, segs[k + 1]), child: Text(t.personalNextWard(wardOf(k + 1)))),
+            if (cur == k + 1 && k + 1 < lines.length)
+              TextButton(onPressed: () => _openSplit(i, k + 1), child: Text(t.personalNextWard(_wardName(t, lines, k + 1)))),
           ],
         ],
       ),
@@ -1812,12 +1815,10 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     final ward = PersonalWard.instance;
     final cur = ward.splitCurrent(i);
     if (cur != null && cur <= k) ward.splitAdvance(i, k + 1);
-    final q = _pageQuran ?? _textQuran;
-    if (q == null || !mounted) return;
+    if (!mounted) return;
     final t = AppLocalizations.of(context);
     final item = ward.items.where((x) => x.id == i.id).firstOrNull ?? i;
-    final segs = ward.splitSegmentsOf(item, q);
-    if (k + 1 < segs.length) return _openSplit(item, k + 1, segs[k + 1], toast: true);
+    if (k + 1 < ward.splitLines(item).length) return _openSplit(item, k + 1, toast: true);
     if (_audio.active) unawaited(_audio.stop());
     if (_auto.active) _auto.stop();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -1825,24 +1826,20 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
     context.pop();
   }
 
-  /// يفتح ورد اليوم [k] مكان ده.
-  void _openSplit(PersonalItem i, int k, SplitSegment g, {bool toast = false}) {
+  /// يفتح ورد السطر [k] مكان ده.
+  void _openSplit(PersonalItem i, int k, {bool toast = false}) {
+    final lines = PersonalWard.instance.splitLines(i);
+    if (k >= lines.length) return;
     if (_audio.active) unawaited(_audio.stop());
     if (_auto.active) _auto.stop();
     final t = AppLocalizations.of(context);
     if (toast) {
-      final ward = PersonalWard.instance;
-      final days = ward.splitDaysOf(i);
-      final todayIdx = ward.splitState(i)?.$2;
-      final locale = Localizations.localeOf(context).toString();
-      final name = todayIdx != null && k <= todayIdx
-          ? t.personalWardToday
-          : t.personalWardOfDay(k < days.length ? DateFormat.EEEE(locale).format(days[k]) : '');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.personalWardOpened(name))));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.personalWardOpened(_wardName(t, lines, k)))));
     }
+    final g = lines[k].seg;
     context.pushReplacement('/read',
         extra: ReadRequest.personal(
-            label: r.groupName, surah: g.fromSurah, ayah: g.fromAyah, posKey: splitPosKey(i, k), splitId: i.id, splitK: k));
+            label: r.groupName, surah: g.fromSurah, ayah: g.fromAyah, posKey: splitPosKey(i, g), splitId: i.id, splitK: k));
   }
 
   List<Widget> _finishControls(AppLocalizations t) => [

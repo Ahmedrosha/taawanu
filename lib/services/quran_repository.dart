@@ -19,6 +19,16 @@ class QuranData {
   QuranData._(this.basmala, this.surahNamesAr, this.surahNamesEn, this._quarters, this._surahs,
       {this.numbersInText = false, List<List<List<int>>>? tajweed}) : _tajweed = tajweed;
 
+  /// للاختبارات بس: مصحف صغير (نص كل آية، وبدايات الأرباع).
+  @visibleForTesting
+  factory QuranData.forTest(List<List<String>> surahs, {List<List<int>> quarters = const [[1, 1]]}) => QuranData._(
+        '',
+        [for (var i = 1; i <= surahs.length; i++) 'سورة $i'],
+        [for (var i = 1; i <= surahs.length; i++) 'Surah $i'],
+        quarters,
+        surahs,
+      );
+
   /// أحكام التجويد لكل آية: [نوع، بداية، نهاية، ...] على نص التنزيل (لما التجويد الملون مختار).
   final List<List<List<int>>>? _tajweed;
 

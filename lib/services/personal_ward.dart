@@ -352,7 +352,7 @@ class PersonalWard extends ChangeNotifier {
   bool has(String type, String ref) =>
       items.any((i) => i.type == type && i.ref == ref) ||
       (type == 'surah' &&
-          items.any((i) => i.isSplit && {...i.split!.surahs, ...i.split!.next}.contains(int.tryParse(ref))));
+          items.any((i) => i.isSplit && {...i.split!.surahs, ...?i.split!.nextSurahs}.contains(int.tryParse(ref))));
 
   List<PersonalItem> today([DateTime? d]) {
     final day = d ?? DateTime.now();
@@ -361,19 +361,32 @@ class PersonalWard extends ChangeNotifier {
 
   /// مطلوب في اليوم ده؟ مرة في الأسبوع/الشهر: لحد ما يتعلّم "تم" مرة في الفترة (ويفضل باين يوم ما اتعمل).
   bool isDueOn(PersonalItem i, DateTime d) {
-    if (!i.dueOn(d)) return false;
     final p = i.period;
-    if (p == null) return true;
     final day = DateTime(d.year, d.month, d.day);
+    // المقسّم في فترته الحالية: بالسطور، مش بيوم الأسبوع (سطر متأخر مطلوب حتى في يوم مش يوم قراءة).
+    if (!i.dueOn(d) && !(i.isSplit && p != null && personalDayKey(p.startOf(day)) == personalDayKey(p.startOf(_today)))) {
+      return false;
+    }
+    if (p == null) return true;
     if (i.isSplit) {
       final sp = i.split!;
       final key = personalDayKey(day);
+      // يوم اتقدّم فيه: يفضل باين وعليه صح.
       if (sp.curDay == key) return true;
-      final (days, units, current) = _splitDays(i, day);
-      if (!days.any((x) => personalDayKey(x) == key)) return false;
-      final pos = current ? sp.pos : 0;
-      // خلص الفترة كلها بدري: النهارده مفيش حاجة.
-      return pos < (units < days.length ? units : days.length);
+      final t = _today;
+      if (personalDayKey(p.startOf(day)) == personalDayKey(p.startOf(t))) {
+        final st = splitState(i);
+        final lines = splitLines(i);
+        if (st == null) return false;
+        if (lines.isEmpty) return day == t && st.$1 < st.$3 && st.$2 >= st.$1;
+        // سطر لسه ما اتقراش ويومه جه في اليوم ده.
+        for (var k = st.$1; k < lines.length; k++) {
+          if (!lines[k].date.isAfter(day)) return true;
+        }
+        return false;
+      }
+      // فترة تانية: أيام القراءة.
+      return !day.isBefore(i.sinceDate);
     }
     // حر: اتعمل في يوم قبل كده في نفس الفترة = خلاص.
     for (var x = p.startOf(day); x.isBefore(day); x = DateTime(x.year, x.month, x.day + 1)) {
@@ -406,7 +419,7 @@ class PersonalWard extends ChangeNotifier {
       if (i.isSplit && any) {
         final sp = i.split!;
         final n = p.readingDays(s, i.days).length;
-        final total = sp.units < n ? sp.units : n;
+        final total = sp.lines?.length ?? (sp.units < n ? sp.units : n);
         if (sp.periodKey == personalDayKey(s) && sp.pos < total) any = false;
       }
       if (any) got++;
@@ -415,99 +428,119 @@ class PersonalWard extends ChangeNotifier {
   }
 
   // ---------- الورد المقسّم ----------
+  // سطور الفترة محفوظة في الخطة (SplitPlan.lines) وثابتة. بتتحسب مرة: عند الإنشاء، وعند تعديل السور، وأول الفترة الجديدة.
 
-  /// أيام القراءة اللي الورد المقسّم بيتقسّم عليها في الفترة اللي فيها [d]، وعدد الحتت، والفترة دي هي فترة [SplitPlan.pos]؟
-  /// لو اتقسّم من جديد في نص الفترة: من يوم التقسيم الجديد، على اللي لسه ما اتقراش بس.
-  (List<DateTime>, int, bool) _splitDays(PersonalItem i, DateTime d) {
-    final sp = i.split!, p = i.period!;
-    var days = p.readingDays(d, i.days);
-    final current = sp.periodKey == personalDayKey(p.startOf(d));
-    final from = current && sp.fromDay != null ? parseDayKey(sp.fromDay!) : null;
-    if (from != null) {
-      days = [for (final x in days) if (!x.isBefore(from)) x];
-      return (days, sp.remUnits ?? sp.units, current);
+  /// المصحف (عشان نحسب سطور الفترة الجديدة). الشاشات بتديهولنا أول ما يتحمّل.
+  QuranData? _quran;
+
+  void attachQuran(QuranData q) {
+    if (identical(_quran, q)) return;
+    _quran = q;
+    var changed = false;
+    for (final i in List<PersonalItem>.from(items)) {
+      if (i.isSplit && _ensure(i, notify: false)) changed = true;
     }
-    // الفترة اللي اتضاف فيها: من يوم الإضافة بس (الأيام اللي قبلها مش متأخرة عليه).
-    final since = i.sinceDate;
-    if (since.isAfter(p.startOf(d))) days = [for (final x in days) if (!x.isBefore(since)) x];
-    return (days, _surahsFor(sp, current).$2, current);
+    if (changed) scheduleMicrotask(notifyListeners);
   }
 
-  /// السور اللي بتتقسّم في الفترة: الفترة اللي فيها [SplitPlan.pos] بالسور القديمة، والفترات الجاية معاها اللي اتضاف "من الفترة الجاية".
-  (List<int>, int) _surahsFor(SplitPlan sp, bool current) {
-    if (current || sp.next.isEmpty) return (sp.surahs, sp.units);
-    return ({...sp.surahs, ...sp.next}.toList()..sort(), sp.nextUnits ?? sp.units);
+  DateTime get _today {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
   }
 
-  /// أيام القراءة اللي حتت الفترة دي متقسّمة عليها (الحتة رقم k = اليوم رقم k).
-  List<DateTime> splitDaysOf(PersonalItem i) => i.isSplit ? _splitDays(i, DateTime.now()).$1 : const [];
-
-  /// كام حتة اتقرت في الفترة دي.
-  int splitDoneCount(PersonalItem i) {
-    final sp = i.split;
-    if (sp == null || !i.isSplit) return 0;
-    return _splitDays(i, DateTime.now()).$3 ? sp.pos : 0;
+  /// بيجهّز سطور الفترة الحالية لو مش جاهزة ويحفظها. بيرجّع true لو اتغيّر حاجة.
+  bool _ensure(PersonalItem i, {bool notify = true}) {
+    final q = _quran;
+    final idx = items.indexWhere((x) => x.id == i.id);
+    if (q == null || idx < 0) return false;
+    final cur = items[idx];
+    final sp = cur.split, p = cur.period;
+    if (sp == null || p == null) return false;
+    final plan = splitEnsure(q, sp, p, cur.days, _today, cur.sinceDate);
+    if (identical(plan, sp)) return false;
+    items[idx] = _withPlan(cur, plan);
+    _itemsChanged();
+    _saveItems();
+    _schedulePush();
+    if (notify) scheduleMicrotask(notifyListeners);
+    return true;
   }
 
-  /// حتت الفترة اللي فيها [d] (على أيام القراءة).
-  List<SplitSegment> splitSegmentsOf(PersonalItem i, QuranData q, [DateTime? d]) {
-    final sp = i.split, p = i.period;
-    if (sp == null || p == null) return const [];
-    final day = d ?? DateTime.now();
-    final (days, _, current) = _splitDays(i, day);
-    final read = current && sp.fromDay != null ? sp.read : const <List<int>>[];
-    return splitSegments(q, _surahsFor(sp, current).$1, sp.unit, days.length, read);
+  PersonalItem _withPlan(PersonalItem i, SplitPlan plan) => PersonalItem(
+        id: i.id,
+        type: i.type,
+        ref: plan.surahs.join(','),
+        days: i.days,
+        since: i.since,
+        remindAt: i.remindAt,
+        period: i.period,
+        split: plan,
+      );
+
+  /// خطة الفترة الحالية جاهزة (بسطورها)، أو null لو المصحف لسه ما اتحمّلش.
+  SplitPlan? _plan(PersonalItem i) {
+    if (!i.isSplit) return null;
+    _ensure(i);
+    final sp = (items.where((x) => x.id == i.id).firstOrNull ?? i).split;
+    final p = i.period;
+    if (sp == null || p == null || sp.lines == null) return null;
+    return sp.periodKey == personalDayKey(p.startOf(_today)) ? sp : null;
   }
 
-  /// حالة الورد المقسّم النهارده: (أول حتة ما اتقرتش، ترتيب النهارده في أيام القراءة أو null، عدد الحتت).
-  /// القراية بالترتيب: الحتة الحالية بس هي اللي بتتقري، واللي بعدها بيتفتح لما تخلصها (حتى لو نصيب بكره).
-  (int, int?, int)? splitState(PersonalItem i) {
+  /// سطور الفترة الحالية (كل سطر ورد يوم).
+  List<SplitLine> splitLines(PersonalItem i) => _plan(i)?.lines ?? const [];
+
+  /// حالة الورد المقسّم: (عدد السطور المقروءة، آخر سطر يومه جه أو -1، عدد السطور).
+  /// القراية بالترتيب: السطر الحالي بس هو اللي بيتقري، واللي بعده بيتفتح لما يخلص (حتى لو نصيب بكره).
+  (int, int, int)? splitState(PersonalItem i) {
     final sp = i.split, p = i.period;
     if (sp == null || p == null) return null;
-    final now = DateTime.now();
-    final day = DateTime(now.year, now.month, now.day);
-    final key = personalDayKey(day);
-    final (days, units, current) = _splitDays(i, day);
-    final idx = days.indexWhere((x) => personalDayKey(x) == key);
-    final total = units < days.length ? units : days.length;
-    final pos = current ? sp.pos : 0;
-    return (pos, idx < 0 ? null : idx, total);
+    final plan = _plan(i);
+    if (plan != null) {
+      final lines = plan.lines!;
+      return (plan.pos.clamp(0, lines.length), splitDueIndex(lines, _today), lines.length);
+    }
+    // المصحف لسه ما اتحمّلش: تقدير من أيام القراءة.
+    final t = _today;
+    final current = sp.periodKey == personalDayKey(p.startOf(t));
+    if (current && sp.lines != null) {
+      return (sp.pos.clamp(0, sp.lines!.length), splitDueIndex(sp.lines!, t), sp.lines!.length);
+    }
+    final days = [for (final d in p.readingDays(t, i.days)) if (!d.isBefore(i.sinceDate)) d];
+    final total = sp.units < days.length ? sp.units : days.length;
+    var due = -1;
+    for (var k = 0; k < total; k++) {
+      if (!days[k].isAfter(t)) due = k;
+    }
+    return ((current ? sp.pos : 0).clamp(0, total), due, total);
   }
 
-  /// الحتة اللي عليها الدور، أو null لو الفترة خلصت.
+  /// السطر اللي عليه الدور، أو null لو الفترة خلصت.
   int? splitCurrent(PersonalItem i) {
     final st = splitState(i);
     if (st == null || st.$1 >= st.$3) return null;
     return st.$1;
   }
 
-  /// نصيب النهارده خلص؟ (قريت لحد حتة النهارده أو أكتر، والزيادة بتتحسب).
+  /// نصيب النهارده خلص؟ (كل السطور اللي يومها جه اتقرت، والزيادة بتتحسب).
   bool splitDoneToday(PersonalItem i) {
     final st = splitState(i);
-    if (st == null || st.$2 == null || st.$3 == 0) return false;
-    final need = st.$2! < st.$3 ? st.$2! : st.$3 - 1;
-    return st.$1 > need;
+    if (st == null || st.$3 == 0) return false;
+    return st.$2 >= 0 && st.$1 > st.$2;
   }
 
-  /// للتوافق: نصيب النهارده (من الحالية لحتة النهارده)، أو null لو خلص أو مش يوم قراءة.
-  (int, int)? splitToday(PersonalItem i) {
-    final st = splitState(i);
-    if (st == null || st.$2 == null || st.$1 >= st.$3 || splitDoneToday(i)) return null;
-    final to = st.$2! < st.$3 ? st.$2! : st.$3 - 1;
-    return (st.$1, to);
-  }
-
-  /// الورد المقسّم بقى على الحتة [pos]. أول تقدّم في اليوم بيتحفظ عشان "تراجع"، والنهارده بيتسجّل "تم" لو نصيبه خلص.
+  /// الورد المقسّم بقى على السطر [pos]. أول تقدّم في اليوم بيتحفظ عشان "تراجع".
   void splitAdvance(PersonalItem i, int pos) {
-    var cur = items.where((x) => x.id == i.id).firstOrNull ?? i;
-    cur = _splitNewPeriod(cur);
-    final sp = cur.split!, p = cur.period!;
+    final plan = _plan(i);
+    final idx = items.indexWhere((x) => x.id == i.id);
+    if (plan == null || idx < 0) return;
     final day = personalDayKey();
-    final start = personalDayKey(p.startOf(DateTime.now()));
-    final old = splitState(cur)?.$1 ?? 0;
-    final from = sp.curDay == day ? sp.curFrom : old;
-    _replaceSplit(cur, sp.copy(periodKey: start, pos: pos, curDay: day, curFrom: from, curTo: pos));
-    _syncSplitDay(items.firstWhere((x) => x.id == i.id));
+    final n = plan.lines!.length;
+    final from = plan.curDay == day ? plan.curFrom : plan.pos;
+    items[idx] = _withPlan(items[idx], plan.copy(pos: pos.clamp(0, n), curDay: day, curFrom: from));
+    _itemsChanged();
+    _saveItems();
+    _syncSplitDay(items[idx]);
   }
 
   /// سجل النهارده يتبع نصيب النهارده (للتقرير والعدّاد).
@@ -517,126 +550,42 @@ class PersonalWard extends ChangeNotifier {
     final done = splitDoneToday(i);
     if (done && !list.contains(i.id)) list.add(i.id);
     if (!done) list.remove(i.id);
+    _dirtyDays.add(day);
     _noteDue();
     Prefs.instance.setPersonalWardDone(jsonEncode(_doneMap));
     notifyListeners();
     _schedulePush();
   }
 
-  /// فترة جديدة: اللي اتقسّم من جديد في الفترة اللي فاتت مبقاش ليه لازمة، والسور اللي كانت مستنية تدخل.
-  PersonalItem _splitNewPeriod(PersonalItem cur) {
-    final sp = cur.split, p = cur.period;
-    if (sp == null || p == null) return cur;
-    final start = personalDayKey(p.startOf(DateTime.now()));
-    if (sp.periodKey == start || (sp.fromDay == null && sp.next.isEmpty)) return cur;
-    final (surahs, units) = _surahsFor(sp, false);
-    final idx = items.indexWhere((x) => x.id == cur.id);
-    final fixed = PersonalItem(
-      id: cur.id,
-      type: cur.type,
-      ref: surahs.join(','),
-      days: cur.days,
-      since: cur.since,
-      remindAt: cur.remindAt,
-      period: p,
-      split: SplitPlan(surahs: surahs, unit: sp.unit, units: units, periodKey: sp.periodKey, pos: sp.pos),
-    );
-    if (idx >= 0) items[idx] = fixed;
-    return fixed;
-  }
-
   void _splitDone(PersonalItem i, bool done, String day) {
     final st = splitState(i);
     if (st == null) return;
     if (done) {
-      // "تم" بإيدك: نصيب النهارده كله (واللي فات قبله).
-      final need = st.$2 == null ? st.$1 : (st.$2! < st.$3 ? st.$2! : st.$3 - 1);
-      if (st.$1 <= need) splitAdvance(i, need + 1);
+      // "تم" بإيدك: كل اللي يومه جه. ولو مفيش حاجة عليك، السطر الحالي.
+      final need = st.$2 >= st.$1 ? st.$2 : st.$1;
+      if (st.$1 < st.$3) splitAdvance(i, need + 1);
     } else {
       final sp = (items.where((x) => x.id == i.id).firstOrNull ?? i).split!;
       if (sp.curDay == day && sp.curFrom != null) splitAdvance(i, sp.curFrom!);
     }
   }
 
-  void _replaceSplit(PersonalItem i, SplitPlan sp) {
-    final idx = items.indexWhere((x) => x.id == i.id);
-    if (idx < 0) return;
-    items[idx] = i.withSplit(sp);
-    _itemsChanged();
-    _saveItems();
+  /// شكل الورد بعد تعديل سوره ([mode]: 'rest' | 'restart' | 'next')، من غير ما يتحفظ (لرسالة التأكيد).
+  SplitPlan? previewSplitEdit(PersonalItem i, List<int> surahs, String mode) {
+    final q = _quran, plan = _plan(i), p = i.period;
+    if (q == null || plan == null || p == null || surahs.isEmpty) return null;
+    return splitEdit(q, plan, p, i.days, _today, surahs, mode);
   }
 
-  /// سور اتضافت على ورد مقسّم. [mode]:
-  /// 'restart' الورد كله يتقسّم من جديد على الأيام اللي فاضلة (حتى اللي اتقرا)،
-  /// 'rest' اللي اتقرا يفضل محسوب والباقي يتقسّم على الأيام اللي فاضلة،
-  /// 'next' الفترة دي تكمّل زي ما هي، والسور الجديدة تدخل في التقسيم من الفترة الجاية.
-  Future<void> resplit(PersonalItem i, List<int> surahs, QuranData q, String mode) async {
+  /// تعديل سور الورد المقسّم (إضافة أو شيل). [surahs] = السور كلها بعد التعديل.
+  Future<void> editSplit(PersonalItem i, List<int> surahs, String mode) async {
+    final plan = previewSplitEdit(i, surahs, mode);
     final idx = items.indexWhere((x) => x.id == i.id);
-    if (idx < 0) return;
-    final old = items[idx];
-    final sp = old.split, p = old.period;
-    if (sp == null || p == null) return;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final start = personalDayKey(p.startOf(today));
-    final (_, _, current) = _splitDays(old, today);
-    final sorted = {...sp.surahs, ...sp.next, ...surahs}.toList()..sort();
-    final units = splitUnitCount(q, sorted, sp.unit);
-    late final SplitPlan plan;
-    if (mode == 'next') {
-      final added = [for (final s in sorted) if (!sp.surahs.contains(s)) s];
-      plan = SplitPlan(
-        surahs: sp.surahs,
-        unit: sp.unit,
-        units: sp.units,
-        periodKey: sp.periodKey,
-        pos: sp.pos,
-        curDay: sp.curDay,
-        curFrom: sp.curFrom,
-        curTo: sp.curTo,
-        read: sp.read,
-        fromDay: sp.fromDay,
-        remUnits: sp.remUnits,
-        next: added,
-        nextUnits: units,
-      );
-    } else {
-      // اللي اتقرا في الفترة دي: اللي قبل التقسيم اللي فات + الحتت اللي اتقرت بعده.
-      final read = <List<int>>[];
-      if (mode == 'rest' && current) {
-        if (sp.fromDay != null) read.addAll(sp.read);
-        final segs = splitSegmentsOf(old, q, today);
-        for (var k = 0; k < sp.pos && k < segs.length; k++) {
-          read.addAll(segmentRanges(q, sp.surahs, segs[k]));
-        }
-      }
-      // النهارده اتعمل: التقسيم الجديد من بكره.
-      final doneToday = sp.curDay == personalDayKey(today);
-      final from = doneToday ? DateTime(today.year, today.month, today.day + 1) : today;
-      plan = SplitPlan(
-        surahs: sorted,
-        unit: sp.unit,
-        units: units,
-        periodKey: start,
-        read: read,
-        fromDay: personalDayKey(from),
-        remUnits: splitUnitCount(q, sorted, sp.unit, read),
-      );
-    }
-    items[idx] = PersonalItem(
-      id: old.id,
-      type: old.type,
-      ref: (mode == 'next' ? sp.surahs : sorted).join(','),
-      days: old.days,
-      since: old.since,
-      remindAt: old.remindAt,
-      period: p,
-      split: plan,
-    );
+    if (plan == null || idx < 0) return;
+    items[idx] = _withPlan(items[idx], plan);
     _itemsChanged();
-    notifyListeners();
     await _saveItems();
-    _schedulePush();
+    _syncSplitDay(items[idx]);
   }
 
   bool _adhkarComplete(String categoryId) {
