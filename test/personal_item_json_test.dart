@@ -27,7 +27,7 @@ String? firestoreProblem(Object? v, {bool inList = false, String path = ''}) {
 void main() {
   test('every personal item kind serializes to Firestore-safe data', () {
     final items = [
-      const PersonalItem(id: '1', type: 'surah', ref: '18', days: [5], since: '2026-12-01', remindAt: '08:00'),
+      const PersonalItem(id: '1', type: 'surah', ref: '18', days: [5], since: '2026-12-01', remindAt: 480),
       const PersonalItem(id: '2', type: 'adhkar', ref: 'morning'),
       PersonalItem(
         id: '3',
