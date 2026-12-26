@@ -1603,6 +1603,14 @@ class _SplitTileState extends State<_SplitTile> {
                                   if (isToday && !done && !late)
                                     Text(t.personalSplitToday, style: TextStyle(fontSize: 11, color: AppColors.accent)),
                                   if (done) Text(t.personalSplitReview, style: TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                  // السطر الحالي: زرار "اقرأ" جوه القايمة كمان (زي اللي بره).
+                                  if (isCurrent)
+                                    Container(
+                                      margin: const EdgeInsetsDirectional.only(start: 6),
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                      decoration: BoxDecoration(color: AppColors.sky, borderRadius: BorderRadius.circular(99)),
+                                      child: Text(t.personalRead, style: TextStyle(fontSize: 11, color: AppColors.navy)),
+                                    ),
                                 ],
                               ),
                             ),
