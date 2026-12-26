@@ -998,31 +998,9 @@ class PersonalWard extends ChangeNotifier {
         }
         continue;
       }
-      if (i.isSplit) {
-        // الحتة الحالية اتقرت كلها: اللي بعدها بتبقى الحالية (والزيادة عن نصيب النهارده بتتحسب).
-        final segs = splitSegmentsOf(i, quran);
-        final before = splitDoneToday(i);
-        var k = splitCurrent(i);
-        var moved = false;
-        while (k != null && k < segs.length) {
-          final g = segs[k];
-          var all = true;
-          for (var p = layout.pageOf(g.fromSurah, g.fromAyah); p <= layout.endPageOf(g.toSurah, g.toAyah); p++) {
-            if (!_seen.contains(p)) {
-              all = false;
-              break;
-            }
-          }
-          if (!all) break;
-          k++;
-          moved = true;
-        }
-        if (moved) {
-          splitAdvance(i, k!);
-          if (!before && splitDoneToday(items.firstWhere((x) => x.id == i.id))) finished.add(segs.first.fromSurah);
-        }
-        continue;
-      }
+      // الورد المقسّم مبيتعلّمش من تقليب الصفحات (ممكن حد بيقلّب يشوف وصل لفين)،
+      // بس لما يدوس "خلصت ورد النهارده" أو يعلّم الدايرة بإيده.
+      if (i.isSplit) continue;
       if (!i.isSurah || isDone(i)) continue;
       final s = i.surah;
       final from = layout.pageOf(s, 1), to = layout.endPageOf(s, quran.ayahCount(s));
