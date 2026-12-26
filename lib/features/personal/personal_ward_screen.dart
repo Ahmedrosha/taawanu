@@ -129,9 +129,11 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _openRead({int? surah, int? ayah, bool goal = false, String? posKey}) async {
+  Future<void> _openRead({int? surah, int? ayah, bool goal = false, String? posKey, String? splitId, int? splitK}) async {
     final t = AppLocalizations.of(context);
-    await context.push('/read', extra: ReadRequest.personal(label: t.personalFreeMushaf, surah: surah, ayah: ayah, goal: goal, posKey: posKey));
+    await context.push('/read',
+        extra: ReadRequest.personal(
+            label: t.personalFreeMushaf, surah: surah, ayah: ayah, goal: goal, posKey: posKey, splitId: splitId, splitK: splitK));
     if (mounted) setState(() {});
   }
 
@@ -148,7 +150,7 @@ class _PersonalWardScreenState extends State<PersonalWardScreen> {
       final segs = _ward.splitSegmentsOf(i, await _quran);
       if (k >= segs.length || !mounted) return;
       final a = segs[k];
-      return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, k));
+      return _openRead(surah: a.fromSurah, ayah: a.fromAyah, posKey: splitPosKey(i, k), splitId: i.id, splitK: k);
     }
     if (i.isKhatma) {
       final r = _ward.khatmaToday(i);

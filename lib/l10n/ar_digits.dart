@@ -1725,6 +1725,20 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String personalSplitTodayDone(int n, int total) => arDigits(_b.personalSplitTodayDone(n, total));
   @override
+  String get personalWardToday => _b.personalWardToday;
+  @override
+  String personalWardOfDay(String day) => arDigits(_b.personalWardOfDay(day));
+  @override
+  String personalWardRange(String ward, String range) => arDigits(_b.personalWardRange(ward, range));
+  @override
+  String personalFinishWard(String ward) => arDigits(_b.personalFinishWard(ward));
+  @override
+  String personalWardDone(String ward) => arDigits(_b.personalWardDone(ward));
+  @override
+  String personalNextWard(String ward) => arDigits(_b.personalNextWard(ward));
+  @override
+  String personalWardOpened(String ward) => arDigits(_b.personalWardOpened(ward));
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

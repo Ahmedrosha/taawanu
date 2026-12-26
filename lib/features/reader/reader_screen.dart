@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../l10n/gen/app_localizations.dart';
@@ -20,6 +21,7 @@ import '../profile/mushaf_settings.dart';
 import '../../widgets/quran_style.dart';
 import '../../widgets/ui.dart';
 import '../groups/group_board_screen.dart' show ReadRequest;
+import '../personal/personal_ward_screen.dart' show splitPosKey, splitRangeLabel;
 import 'mushaf_page.dart';
 import 'mushaf_spread.dart';
 import 'recitation_bar.dart';
@@ -129,7 +131,13 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   ReadRequest get r => widget.request;
 
   /// سورة من الورد الشخصي: القارئ بيتعامل معاها بس (من أول آية لآخر آية).
-  int? get _goal => r.personal && (r.portionId?.startsWith('s') ?? false) ? r.startSurah : null;
+  int? get _goal => r.personal && r.splitId == null && (r.portionId?.startsWith('s') ?? false) && !r.portionId!.startsWith('sp')
+      ? r.startSurah
+      : null;
+
+  /// ورد يوم من الورد المقسّم: المصحف متصل (ممكن يعدّي من سورة لسورة)، وتحت "خلصت ورد النهارده".
+  PersonalItem? get _splitItem =>
+      r.splitId == null ? null : PersonalWard.instance.items.where((i) => i.id == r.splitId && i.isSplit).firstOrNull;
 
   /// ورد من الختمة الشخصية (من ربع لربع).
   bool get _khatma => r.personal && (r.portionId?.startsWith('k') ?? false);
@@ -1298,7 +1306,7 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
   }
 
   void _wardChanged() {
-    if (mounted && (_goal != null || _khatma) && !_closing) setState(() {});
+    if (mounted && (_goal != null || _khatma || r.splitId != null) && !_closing) setState(() {});
   }
 
   bool get _goalDone {
@@ -1755,7 +1763,90 @@ class _ReaderScreenState extends State<ReaderScreen> with WidgetsBindingObserver
           ),
       ];
 
+  /// ورد اليوم في الورد المقسّم: لحد فين، وزرار "خلصت ورد النهارده" (أو إنه خلص، وكمّل على اللي بعده).
+  Widget? _splitControls(AppLocalizations t) {
+    final i = _splitItem, k = r.splitK, q = _pageQuran ?? _textQuran;
+    if (i == null || k == null || q == null) return null;
+    final ward = PersonalWard.instance;
+    final segs = ward.splitSegmentsOf(i, q);
+    if (k >= segs.length) return null;
+    final en = Localizations.localeOf(context).languageCode == 'en';
+    final locale = Localizations.localeOf(context).toString();
+    final days = ward.splitDaysOf(i);
+    final todayIdx = ward.splitState(i)?.$2;
+    String dayName(int n) => n < days.length ? DateFormat.EEEE(locale).format(days[n]) : '';
+    String wardOf(int n) => todayIdx != null && n <= todayIdx ? t.personalWardToday : t.personalWardOfDay(dayName(n));
+    final cur = ward.splitCurrent(i);
+    final done = cur == null || cur > k;
+    final hasNext = k + 1 < segs.length;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.personalWardRange(wardOf(k), splitRangeLabel(q, segs[k], en)),
+              textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+          const SizedBox(height: 6),
+          if (!done)
+            FilledButton(onPressed: () => _finishSplit(i, k), child: Text(t.personalFinishWard(wardOf(k))))
+          else ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.check_circle, color: AppColors.statusDone),
+                const SizedBox(width: 6),
+                Text(t.personalWardDone(wardOf(k)), style: TextStyle(color: AppColors.statusDone, fontWeight: FontWeight.w700)),
+              ],
+            ),
+            if (hasNext && cur == k + 1)
+              TextButton(onPressed: () => _openSplit(i, k + 1, segs[k + 1]), child: Text(t.personalNextWard(wardOf(k + 1)))),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// خلص ورد اليوم ده: يتعلّم، ويتفتح اللي بعده على طول (أو نرجع لو الفترة خلصت).
+  Future<void> _finishSplit(PersonalItem i, int k) async {
+    final ward = PersonalWard.instance;
+    final cur = ward.splitCurrent(i);
+    if (cur != null && cur <= k) ward.splitAdvance(i, k + 1);
+    final q = _pageQuran ?? _textQuran;
+    if (q == null || !mounted) return;
+    final t = AppLocalizations.of(context);
+    final item = ward.items.where((x) => x.id == i.id).firstOrNull ?? i;
+    final segs = ward.splitSegmentsOf(item, q);
+    if (k + 1 < segs.length) return _openSplit(item, k + 1, segs[k + 1], toast: true);
+    if (_audio.active) unawaited(_audio.stop());
+    if (_auto.active) _auto.stop();
+    ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(item.period?.isWeek ?? true ? t.personalSplitDoneWeek : t.personalSplitDoneMonth)));
+    context.pop();
+  }
+
+  /// يفتح ورد اليوم [k] مكان ده.
+  void _openSplit(PersonalItem i, int k, SplitSegment g, {bool toast = false}) {
+    if (_audio.active) unawaited(_audio.stop());
+    if (_auto.active) _auto.stop();
+    final t = AppLocalizations.of(context);
+    if (toast) {
+      final ward = PersonalWard.instance;
+      final days = ward.splitDaysOf(i);
+      final todayIdx = ward.splitState(i)?.$2;
+      final locale = Localizations.localeOf(context).toString();
+      final name = todayIdx != null && k <= todayIdx
+          ? t.personalWardToday
+          : t.personalWardOfDay(k < days.length ? DateFormat.EEEE(locale).format(days[k]) : '');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t.personalWardOpened(name))));
+    }
+    context.pushReplacement('/read',
+        extra: ReadRequest.personal(
+            label: r.groupName, surah: g.fromSurah, ayah: g.fromAyah, posKey: splitPosKey(i, k), splitId: i.id, splitK: k));
+  }
+
   List<Widget> _finishControls(AppLocalizations t) => [
+        if (_splitControls(t) case final w?) w,
         // سورة من الورد الشخصي: "خلصت السورة" (أو إنها خلصت).
         if (_goal != null || _khatma)
           Padding(

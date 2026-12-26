@@ -387,12 +387,16 @@ class ReadRequest {
     this.personal = false,
     this.startSurah,
     this.startAyah,
+    this.splitId,
+    this.splitK,
   });
 
   /// المصحف الحر: كل القرآن من غير حدود ولا تسجيل لمجموعة. [surah]/[ayah]: افتح عندها، وإلا آخر مكان وقفت عنده.
   /// [goal]: سورة من الورد الشخصي، مكانها بيتحفظ لوحده ومبيغيّرش مكانك في المصحف الحر.
   /// [posKey]: مكان قراءة خاص بالحتة دي (حتة من الورد المقسّم)، بيتفتح عنده المرة الجاية.
-  factory ReadRequest.personal({required String label, int? surah, int? ayah, bool goal = false, String? posKey}) => ReadRequest(
+  /// [splitId]/[splitK]: ورد يوم من الورد المقسّم (البند ورقم الحتة): المصحف بيتفتح متصل، وتحت "خلصت ورد النهارده".
+  factory ReadRequest.personal({required String label, int? surah, int? ayah, bool goal = false, String? posKey, String? splitId, int? splitK}) =>
+      ReadRequest(
         groupId: '_personal',
         portionId: posKey ?? (goal && surah != null ? 's$surah' : null),
         groupName: label,
@@ -402,6 +406,8 @@ class ReadRequest {
         personal: true,
         startSurah: surah,
         startAyah: ayah ?? (surah == null ? null : 1),
+        splitId: splitId,
+        splitK: splitK,
       );
 
   factory ReadRequest.regular({required Group group, required Assignment assignment}) => ReadRequest(
@@ -443,6 +449,8 @@ class ReadRequest {
   final bool personal;
   final int? startSurah;
   final int? startAyah;
+  final String? splitId;
+  final int? splitK;
 
   bool get isPortion => portionId != null;
   int get quarterCount => toQuarter - fromQuarter + 1;
