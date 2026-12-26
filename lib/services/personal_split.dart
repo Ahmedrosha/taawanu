@@ -140,7 +140,8 @@ class SplitPlan {
         if (curDay != null) 'curDay': curDay,
         if (curFrom != null) 'curFrom': curFrom,
         if (curTo != null) 'curTo': curTo,
-        if (read.isNotEmpty) 'read': read,
+        // Firestore مبيقبلش مصفوفة جوه مصفوفة (على الآيفون بيقفل التطبيق)، فكل حتة بتتحفظ كـ map.
+        if (read.isNotEmpty) 'read': [for (final r in read) {'s': r[0], 'f': r[1], 't': r[2]}],
         if (fromDay != null) 'fromDay': fromDay,
         if (remUnits != null) 'remUnits': remUnits,
         if (next.isNotEmpty) 'next': next,
@@ -164,7 +165,10 @@ class SplitPlan {
       curTo: n(j['curTo']),
       read: [
         for (final r in (j['read'] as List? ?? const []))
-          if (r is List && r.length == 3 && r.every((x) => x is int)) List<int>.from(r),
+          if (r is List && r.length == 3 && r.every((x) => x is int))
+            List<int>.from(r)
+          else if (r is Map && r['s'] is int && r['f'] is int && r['t'] is int)
+            [r['s'] as int, r['f'] as int, r['t'] as int],
       ],
       fromDay: j['fromDay'] is String ? j['fromDay'] as String : null,
       remUnits: n(j['remUnits']),

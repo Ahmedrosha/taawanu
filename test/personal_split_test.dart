@@ -30,4 +30,21 @@ void main() {
     expect(len == 29 || len == 30, isTrue);
     expect(!d.isBefore(s) && !d.isAfter(e), isTrue);
   });
+
+  test('split plan json has no list inside a list (Firestore rejects it) and reads back', () {
+    final sp = SplitPlan(surahs: const [1, 2], unit: 'q', units: 5, read: const [
+      [2, 1, 20],
+      [2, 30, 40],
+    ]);
+    bool nested(Object? v, {bool inList = false}) {
+      if (v is List) return inList || v.any((x) => nested(x, inList: true));
+      if (v is Map) return v.values.any((x) => nested(x));
+      return false;
+    }
+    final j = sp.toJson();
+    expect(nested(j), isFalse);
+    expect(SplitPlan.fromJson(j)!.read, sp.read);
+    // الصيغة القديمة (محفوظة على الجهاز) لسه بتتقري.
+    expect(SplitPlan.fromJson({...j, 'read': [[2, 1, 20]]})!.read, [[2, 1, 20]]);
+  });
 }
