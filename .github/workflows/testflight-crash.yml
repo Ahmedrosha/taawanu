@@ -32,4 +32,4 @@ jobs:
           openssl pkeyutl -encrypt -pubin -inkey tools/report_pubkey.pem -pkeyopt rsa_padding_mode:oaep -in "$RUNNER_TEMP/k.bin" -out "$RUNNER_TEMP/out/key.enc"
           shred -u "$OUT" "$RUNNER_TEMP/k.bin"
           echo "KEY_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/key.enc"; echo; echo "KEY_END"
-          echo "DATA_BEGIN"; base64 -w0 "$RUNNER_TEMP/out/report.enc"; echo; echo "DATA_END"
+          echo "DATA_BEGIN"; base64 -w 4000 "$RUNNER_TEMP/out/report.enc"; echo; echo "DATA_END"
