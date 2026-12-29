@@ -34,6 +34,7 @@ class _JoinScreenState extends State<JoinScreen> {
   }
 
   Future<void> _pick(GroupPreview p) async {
+    final t = AppLocalizations.of(context);
     final seg = await showSegmentPicker(
       context,
       wardQuarters: p.wardQuarters,
@@ -41,8 +42,28 @@ class _JoinScreenState extends State<JoinScreen> {
       selected: _segment,
       focus: _segment ?? p.firstFreeSegment,
       taken: p.takenSegments,
+      later: p.busySegments,
+      note: p.busySegments.isEmpty ? null : t.chooseStartBodyLater,
     );
-    if (seg != null && mounted) setState(() => _segment = seg);
+    if (seg == null || !mounted) return;
+    if (p.busySegments.contains(seg)) {
+      // ورد الدورة دي حد متطوّع بيه: يعرف إنه هيبدأ من الدورة الجاية، أو يختار غيره.
+      final next = segmentLabel(t, (seg + 1) % p.slots, p.wardQuarters);
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(segmentLabel(t, seg, p.wardQuarters)),
+          content: Text(t.segmentBusyBody(next), style: const TextStyle(height: 1.6)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(t.segmentBusyOther)),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(t.segmentBusyKeep)),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (ok != true) return _pick(p);
+    }
+    setState(() => _segment = seg);
   }
 
   Future<void> _join(GroupPreview p) async {
@@ -168,6 +189,17 @@ class _JoinScreenState extends State<JoinScreen> {
                           empty: _segment == null,
                           onTap: _busy ? null : () => _pick(p),
                         ),
+                        if (_segment != null && p.busySegments.contains(_segment))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                t.segmentBusyHint(segmentLabel(t, (_segment! + 1) % p.slots, p.wardQuarters)),
+                                style: TextStyle(fontSize: 12, color: AppColors.statusProgress, height: 1.5),
+                              ),
+                            ),
+                          ),
                       ],
                       const Spacer(),
                       if (p.alreadyMember) ...[

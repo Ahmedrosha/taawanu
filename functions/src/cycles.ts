@@ -838,6 +838,19 @@ export const recordProgress = onCall(async (request) => {
  * عضو جديد دخل والختمة شغالة: لو القطعة بتاعته في الدورة الحالية لسه فاضية ومحدش أخدها،
  * بتبقى ورده بدل ما تفضل للتطوع.
  */
+/** القطع اللي مقعدها فاضي وورد الدورة الحالية بتاعها لسه متاح كله (اللي ينضم عليها ياخده على طول). */
+export async function openEmptySegments(groupId: string, g: GroupDoc): Promise<Set<number>> {
+  const snap = await portionsCol(groupId).where('cycle', '==', g.currentCycle).where('origin', '==', 'empty').get();
+  const out = new Set<number>();
+  for (const d of snap.docs) {
+    const p = d.data() as PortionDoc;
+    if (p.status === 'open' && (p.fromQuarter - 1) % g.wardQuarters === 0 && p.quarterCount === g.wardQuarters) {
+      out.add((p.fromQuarter - 1) / g.wardQuarters);
+    }
+  }
+  return out;
+}
+
 export async function adoptEmptySegment(groupId: string, uid: string): Promise<void> {
   const g = groupData(await groupRef(groupId).get());
   if (g.status !== 'active') return;

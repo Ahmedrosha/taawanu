@@ -1789,6 +1789,16 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get groupsReorderTitle => _b.groupsReorderTitle;
   @override
+  String get chooseStartBodyLater => _b.chooseStartBodyLater;
+  @override
+  String segmentBusyBody(String next) => arDigits(_b.segmentBusyBody(next));
+  @override
+  String get segmentBusyOther => _b.segmentBusyOther;
+  @override
+  String get segmentBusyKeep => _b.segmentBusyKeep;
+  @override
+  String segmentBusyHint(String next) => arDigits(_b.segmentBusyHint(next));
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

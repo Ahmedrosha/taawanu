@@ -8,7 +8,7 @@ import {
   db, groupData, GroupDoc, groupRef, MemberDoc, memberRef, requireManager, requireString, requireUid,
   userDisplay, userGroupIndexRef,
 } from './common';
-import { adoptEmptySegment } from './cycles';
+import { adoptEmptySegment, openEmptySegments } from './cycles';
 import { notifyUsers } from './notify';
 import { pickCycle, segmentFor, segmentRange, slotForSegment, takenSegments } from './rotation';
 import { parseSegment, ValidationError } from './validation';
@@ -89,6 +89,16 @@ async function groupSummary(groupId: string, g: GroupDoc, forUid: string) {
   // الأجزاء المحجوزة، عشان العضو الجديد يختار من الفاضي.
   const pick = pickCycle(g.status, g.currentCycle, false);
   const slots = (await groupRef(groupId).collection('members').select('slot').get()).docs.map((d) => d.get('slot') as number);
+  const taken = takenSegments(slots, pick, g.slots);
+  // ختمة شغالة: مقعد فاضي بس ورد الدورة دي مش متاح (متطوع خده أو قراه). اللي يختاره بيبدأ من الدورة الجاية.
+  const busy: number[] = [];
+  if (g.status === 'active') {
+    const openNow = await openEmptySegments(groupId, g);
+    const takenSet = new Set(taken);
+    for (let s = 0; s < g.slots; s++) {
+      if (!takenSet.has(s) && !openNow.has(s)) busy.push(s);
+    }
+  }
   return {
     groupId,
     name: g.name,
@@ -104,7 +114,8 @@ async function groupSummary(groupId: string, g: GroupDoc, forUid: string) {
     adminName: admin.name,
     alreadyMember,
     pickCycle: pick,
-    takenSegments: takenSegments(slots, pick, g.slots),
+    takenSegments: taken,
+    busySegments: busy,
   };
 }
 

@@ -326,6 +326,7 @@ class GroupPreview {
     required this.alreadyMember,
     required this.pickCycle,
     required this.takenSegments,
+    this.busySegments = const {},
     this.code,
   });
 
@@ -344,12 +345,15 @@ class GroupPreview {
   /// الدورة اللي الأجزاء المحجوزة محسوبة عليها.
   final int pickCycle;
   final Set<int> takenSegments;
+
+  /// ختمة شغالة: مقعد فاضي بس ورد الدورة دي مش متاح (متطوع خده). اللي يختاره بيبدأ من الدورة الجاية.
+  final Set<int> busySegments;
   final String? code;
 
   /// أول جزء فاضي (الاختيار الافتراضي).
   int? get firstFreeSegment {
     for (var s = 0; s < slots; s++) {
-      if (!takenSegments.contains(s)) return s;
+      if (!takenSegments.contains(s) && !busySegments.contains(s)) return s;
     }
     return null;
   }
@@ -369,6 +373,7 @@ class GroupPreview {
         alreadyMember: (d['alreadyMember'] as bool?) ?? false,
         pickCycle: _int(d['pickCycle'], 1),
         takenSegments: {for (final s in (d['takenSegments'] as List?) ?? const []) _int(s)},
+        busySegments: {for (final s in (d['busySegments'] as List?) ?? const []) _int(s)},
         code: d['code'] as String?,
       );
 }

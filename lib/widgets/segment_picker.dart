@@ -22,6 +22,7 @@ Future<int?> showSegmentPicker(
   int? selected,
   int? focus,
   Set<int> taken = const {},
+  Set<int> later = const {},
   Map<int, String> holders = const {},
   String? note,
 }) {
@@ -31,6 +32,7 @@ Future<int?> showSegmentPicker(
         tooltip: segmentLabel(t, seg, wardQuarters),
         selected: seg == selected,
         taken: taken.contains(seg),
+        later: later.contains(seg),
         holder: holders[seg],
         onTap: () => Navigator.pop(context, seg),
       );
@@ -224,6 +226,7 @@ class _SegmentCell extends StatelessWidget {
     required this.tooltip,
     required this.selected,
     required this.taken,
+    this.later = false,
     required this.holder,
     required this.onTap,
   });
@@ -232,6 +235,9 @@ class _SegmentCell extends StatelessWidget {
   final String tooltip;
   final bool selected;
   final bool taken;
+
+  /// فاضي، بس ورد الدورة دي متاخد: بيتختار عادي وبيبدأ من الدورة الجاية (علامة ساعة).
+  final bool later;
   final String? holder;
   final VoidCallback onTap;
 
@@ -271,6 +277,8 @@ class _SegmentCell extends StatelessWidget {
                             : AppColors.text,
                   ),
                 ),
+                if (later && !taken)
+                  Icon(Icons.schedule, size: 12, color: selected ? Colors.white70 : AppColors.statusProgress),
                 if (holder != null)
                   Text(
                     holder!,
