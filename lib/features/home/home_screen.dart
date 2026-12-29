@@ -1,3 +1,5 @@
+import '../adhkar/adhkar_data.dart' show normalizeArabic;
+import '../groups/join_screen.dart' show showJoinWithCode;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -35,6 +37,8 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late final Stream<UserStats> _stats = UserService.instance.stats().asBroadcastStream();
   late final Stream<List<MyGroup>> _groups = GroupsService.instance.myGroups();
+  String _query = '';
+  final _search = TextEditingController();
   final _kStats = GlobalKey(), _kCard = GlobalKey(), _kRead = GlobalKey(), _kNew = GlobalKey();
 
   @override
@@ -47,6 +51,12 @@ class _HomeScreenState extends State<HomeScreen> {
           TourStep(_kNew, tourText(context, 'home.newGroup')),
           TourStep(shellNavKey, tourText(context, 'home.nav'), padding: 0, radius: 0),
         ], delay: const Duration(milliseconds: 1400));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   @override
@@ -134,11 +144,19 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             const Padding(padding: EdgeInsets.only(top: 12), child: _PersonalWardCard()),
             const SizedBox(height: 20),
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 SectionTitle(t.yourPortions),
-                const Spacer(),
-                TextButton.icon(key: _kNew, onPressed: () => context.push('/create-group'), icon: const Icon(Icons.add), label: Text(t.newGroup)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextButton.icon(onPressed: () => showJoinWithCode(context), icon: const Icon(Icons.link), label: Text(t.joinCodeShort)),
+                    TextButton.icon(
+                        key: _kNew, onPressed: () => context.push('/create-group'), icon: const Icon(Icons.add), label: Text(t.newGroup)),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 8),
@@ -154,14 +172,43 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         Text(t.homeNoGroups, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
                         const SizedBox(height: 12),
-                        FilledButton(onPressed: () => context.go('/groups'), child: Text(t.tabGroups)),
+                        FilledButton(onPressed: () => context.go('/explore'), child: Text(t.explore)),
                       ],
                     ),
                   );
                 }
+                final key = normalizeArabic(_query.trim().toLowerCase());
+                final shown = key.isEmpty ? groups : [for (final g in groups) if (normalizeArabic(g.name.toLowerCase()).contains(key)) g];
                 return Column(
                   children: [
-                    for (final (i, g) in groups.indexed)
+                    // البحث بيظهر لما المجموعات تبقى أكتر من ٣.
+                    if (groups.length > 3 || _query.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: TextField(
+                          controller: _search,
+                          onChanged: (v) => setState(() => _query = v),
+                          decoration: InputDecoration(
+                            hintText: t.searchMyGroups,
+                            prefixIcon: const Icon(Icons.search),
+                            isDense: true,
+                            suffixIcon: _query.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () => setState(() {
+                                      _query = '';
+                                      _search.clear();
+                                    })),
+                          ),
+                        ),
+                      ),
+                    if (shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 24),
+                        child: Text(t.noGroupsMatch, style: TextStyle(color: AppColors.textMuted)),
+                      ),
+                    for (final (i, g) in shown.indexed)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         // المفتاح بالمجموعة: لو الترتيب اتغيّر، كل كارت يفضل بحالته وبياناته.

@@ -78,13 +78,13 @@ const guideAr = <GuideSection>[
       'لو ملكش ورد في دورة، هيظهرلك "ملكش ورد الدورة دي".',
     ]),
   ]),
-  GuideSection(Icons.groups_outlined, 'مجموعاتي', [
+  GuideSection(Icons.travel_explore_outlined, 'استكشف', [
     GBullets([
-      '**الفلاتر:** بديرها / مشترك فيها، خاصة / عامة، وحجم الورد.',
-      '**الترتيب:** الأحدث، أو الاسم، أو اللي فاضل فيها ورد، أو الحجم.',
-      '**التثبيت {i:pin}:** دوس دوسة طويلة على أي مجموعة عشان تثبّتها فوق.',
-      '**البحث:** بيظهر لما يبقى عندك أكتر من ٦ مجموعات.',
-      'الأزرار اللي فوق: {i:add} مجموعة جديدة، {i:link} انضم برابط أو كود، {i:explore} دوّر على مجموعات عامة فيها خانات فاضية، {i:bell} الإشعارات.',
+      'مجموعاتك كلها في **الرئيسية**، ومعاها {i:add} مجموعة جديدة و{i:link} انضم بكود. البحث بيظهر لما يبقى عندك أكتر من ٣ مجموعات.',
+      'تبويب **استكشف** فيه المجموعات العامة اللي فيها خانات فاضية.',
+      '**الفلاتر:** مدة الدورة وحجم الورد، وبحث بالاسم.',
+      '**الترتيب:** الأحدث، أو الاسم، أو الخانات الفاضية.',
+      '{i:link} فوق: انضم برابط أو كود.',
     ]),
   ]),
   GuideSection(Icons.add_circle_outline, 'إنشاء مجموعة', [
@@ -105,7 +105,7 @@ const guideAr = <GuideSection>[
   GuideSection(Icons.person_add_alt_1_outlined, 'الدعوة والانضمام', [
     GBullets([
       'من لوحة المجموعة دوس {i:invite} وابعت رابط الدعوة على الواتساب أو أي مكان.',
-      'اللي معاه الرابط يفتحه، أو يلصقه أو يكتب الكود من {i:link} في مجموعاتي.',
+      'اللي معاه الرابط يفتحه، أو يلصقه أو يكتب الكود من {i:link} في الرئيسية أو في استكشف.',
       '**قبل الانضمام لازم تختار وردك.** المحجوز بيظهر رمادي.',
       'لو الختمة بدأت، بتختار من الأوراد الفاضية، وتقراه في الدورة دي وبعدها تكمّل بالترتيب.',
     ]),
@@ -249,13 +249,13 @@ const guideEn = <GuideSection>[
       'If you have no portion in a cycle, you will see "No portion this cycle".',
     ]),
   ]),
-  GuideSection(Icons.groups_outlined, 'My groups', [
+  GuideSection(Icons.travel_explore_outlined, 'Explore', [
     GBullets([
-      '**Filters:** managed / joined, private / public, and portion size.',
-      '**Sort:** newest, name, pending portions, or size.',
-      '**Pin {i:pin}:** long-press a group to pin it to the top.',
-      '**Search:** appears once you have more than 6 groups.',
-      'Top buttons: {i:add} new group, {i:link} join with a link or code, {i:explore} find public groups with free slots, {i:bell} notifications.',
+      'All your groups are on **Home**, with {i:add} new group and {i:link} join with a code. Search appears once you have more than 3 groups.',
+      'The **Explore** tab lists public groups with free slots.',
+      '**Filters:** cycle length and portion size, plus search by name.',
+      '**Sort:** newest, name, or free slots.',
+      '{i:link} at the top: join with a link or code.',
     ]),
   ]),
   GuideSection(Icons.add_circle_outline, 'Creating a group', [
@@ -276,7 +276,7 @@ const guideEn = <GuideSection>[
   GuideSection(Icons.person_add_alt_1_outlined, 'Inviting and joining', [
     GBullets([
       'On the group board, tap {i:invite} and share the invite link on WhatsApp or anywhere.',
-      'Whoever has the link opens it, or pastes the link or code from {i:link} in My groups.',
+      'Whoever has the link opens it, or pastes the link or code from {i:link} on Home or in Explore.',
       '**You must choose your portion before joining.** Taken portions are grey.',
       'If the khatma has started, you pick from the free portions, read it this cycle, then continue in order.',
     ]),

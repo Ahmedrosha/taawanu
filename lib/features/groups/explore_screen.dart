@@ -7,6 +7,8 @@ import '../../models/group_options.dart';
 import '../../services/groups_service.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/ui.dart';
+import '../adhkar/adhkar_data.dart' show normalizeArabic;
+import 'join_screen.dart' show showJoinWithCode;
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -18,12 +20,51 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   late Future<List<Group>> _groups = GroupsService.instance.explorePublic();
   CycleUnit? _filter;
+  int? _ward;
+
+  /// 'recent' الأحدث | 'name' الاسم | 'free' خانات فاضية أكتر.
+  String _sort = 'recent';
+  String _query = '';
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  List<Group> _apply(List<Group> all) {
+    final key = normalizeArabic(_query.trim().toLowerCase());
+    final out = [
+      for (final g in all)
+        if ((_filter == null || g.cycleUnit == _filter!.name) &&
+            (_ward == null || g.wardQuarters == _ward) &&
+            (key.isEmpty || normalizeArabic(g.name.toLowerCase()).contains(key)))
+          g,
+    ];
+    switch (_sort) {
+      case 'name':
+        out.sort((a, b) => a.name.compareTo(b.name));
+      case 'free':
+        out.sort((a, b) => (b.slots - b.memberCount).compareTo(a.slots - a.memberCount));
+      default:
+        final old = DateTime(2000);
+        out.sort((a, b) => (b.createdAt ?? old).compareTo(a.createdAt ?? old));
+    }
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(t.explore, style: const TextStyle(fontWeight: FontWeight.w700))),
+      appBar: AppBar(
+        title: Text(t.explore, style: const TextStyle(fontWeight: FontWeight.w700)),
+        actions: [
+          TextButton.icon(onPressed: () => showJoinWithCode(context), icon: const Icon(Icons.link), label: Text(t.joinCodeShort)),
+          const SizedBox(width: 4),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async {
           setState(() => _groups = GroupsService.instance.explorePublic());
@@ -35,10 +76,31 @@ class _ExploreScreenState extends State<ExploreScreen> {
             if (snap.hasError) return ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(t.actionFailed))]);
             if (!snap.hasData) return const Center(child: CircularProgressIndicator());
             final all = snap.data!;
-            final groups = _filter == null ? all : all.where((g) => g.cycleUnit == _filter!.name).toList();
+            final groups = _apply(all);
+            final wards = all.map((g) => g.wardQuarters).toSet().toList()..sort();
+            final sortLabel = switch (_sort) { 'name' => t.sortName, 'free' => t.sortFree, _ => t.sortRecent };
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
+                TextField(
+                  controller: _search,
+                  onChanged: (v) => setState(() => _query = v),
+                  decoration: InputDecoration(
+                    hintText: t.searchGroups,
+                    prefixIcon: const Icon(Icons.search),
+                    isDense: true,
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() {
+                              _query = '';
+                              _search.clear();
+                            })),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                // مدة الدورة.
                 Wrap(
                   spacing: 8,
                   children: [
@@ -47,11 +109,53 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ChoiceChip(label: Text(cycleUnitLabel(t, u)), selected: _filter == u, onSelected: (_) => setState(() => _filter = u)),
                   ],
                 ),
-                const SizedBox(height: 12),
+                // حجم الورد (لو فيه أكتر من حجم)، والترتيب.
+                Row(
+                  children: [
+                    Expanded(
+                      child: wards.length < 2
+                          ? const SizedBox.shrink()
+                          : SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  for (final w in wards)
+                                    Padding(
+                                      padding: const EdgeInsetsDirectional.only(end: 8),
+                                      child: ChoiceChip(
+                                        label: Text(wardLabel(t, w)),
+                                        selected: _ward == w,
+                                        onSelected: (_) => setState(() => _ward = _ward == w ? null : w),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: t.sortBy,
+                      onSelected: (v) => setState(() => _sort = v),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(value: 'recent', child: Text(t.sortRecent)),
+                        PopupMenuItem(value: 'name', child: Text(t.sortName)),
+                        PopupMenuItem(value: 'free', child: Text(t.sortFree)),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.sort, size: 18, color: AppColors.accent),
+                          const SizedBox(width: 4),
+                          Text(sortLabel, style: TextStyle(fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w600)),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 if (groups.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(32),
-                    child: Text(t.exploreEmpty, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
+                    child: Text(all.isEmpty ? t.exploreEmpty : t.noGroupsMatch, textAlign: TextAlign.center, style: TextStyle(color: AppColors.textMuted)),
                   ),
                 for (final g in groups)
                   Padding(

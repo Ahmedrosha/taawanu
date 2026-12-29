@@ -78,7 +78,7 @@ class _JoinScreenState extends State<JoinScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok && groupId != null) {
-      context.go('/groups');
+      context.go('/home');
       context.push('/group/$groupId');
     }
   }
@@ -175,7 +175,7 @@ class _JoinScreenState extends State<JoinScreen> {
                         const SizedBox(height: 12),
                         FilledButton(
                           onPressed: () {
-                            context.go('/groups');
+                            context.go('/home');
                             context.push('/group/${p.groupId}');
                           },
                           child: Text(t.openGroup),

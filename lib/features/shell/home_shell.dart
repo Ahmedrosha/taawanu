@@ -31,9 +31,9 @@ class HomeShell extends StatelessWidget {
             label: t.tabHome,
           ),
           NavigationDestination(
-            icon: const Icon(Icons.groups_outlined),
-            selectedIcon: const Icon(Icons.groups),
-            label: t.tabGroups,
+            icon: const Icon(Icons.travel_explore_outlined),
+            selectedIcon: const Icon(Icons.travel_explore),
+            label: t.tabExplore,
           ),
           NavigationDestination(
             icon: const Icon(Icons.mosque_outlined),

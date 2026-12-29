@@ -1614,14 +1614,14 @@ class _BoardMenu extends StatelessWidget {
             if (await confirmDialog(context, title: t.leaveGroup, body: t.leaveConfirm, destructive: true) && context.mounted) {
               final router = GoRouter.of(context);
               final ok = await runAction(context, () => svc.leave(group.id));
-              if (ok) router.go('/groups');
+              if (ok) router.go('/home');
             }
           case 'delete':
             if (await confirmDialog(context, title: t.deleteGroup, body: t.deleteConfirm, destructive: true) && context.mounted) {
               // الراوتر قبل الحذف: الشاشة ممكن تتغير وإحنا مستنيين، فالقايمة دي تختفي.
               final router = GoRouter.of(context);
               final ok = await runAction(context, () => svc.deleteGroup(group.id));
-              if (ok) router.go('/groups');
+              if (ok) router.go('/home');
             }
         }
       },
@@ -1654,7 +1654,7 @@ class _GroupGone extends StatelessWidget {
             const SizedBox(height: 12),
             Text(t.groupGone, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16)),
             const SizedBox(height: 16),
-            FilledButton(onPressed: () => context.go('/groups'), child: Text(t.backToGroups)),
+            FilledButton(onPressed: () => context.go('/home'), child: Text(t.backToGroups)),
           ]),
         ),
       ),

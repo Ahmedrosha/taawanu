@@ -10,7 +10,7 @@ const tourTexts = <String, (String, String)>{
   'home.card': ('ده وردك في كل مجموعة، والوقت الباقي على الدورة.', 'Your portion in each group, and the time left in the cycle.'),
   'home.read': ('دوس هنا يفتحلك المصحف على وردك على طول.', 'Tap here to open the Mushaf right at your portion.'),
   'home.newGroup': ('اعمل مجموعة لأهلك أو أصحابك من هنا.', 'Create a group for your family or friends here.'),
-  'home.nav': ('من تحت: مجموعاتك، والصلاة، والأذكار، وحسابك.', 'Down here: your groups, prayer, adhkar and your profile.'),
+  'home.nav': ('من تحت: استكشف المجموعات العامة، والصلاة، والأذكار، وحسابك.', 'Down here: explore public groups, prayer, adhkar and your profile.'),
   // مجموعاتي
   'groups.bell': (
     'كل أخبار مجموعاتك هنا: الدورات الجديدة، والأعضاء اللي انضموا، وأي تغيير في وردك.',

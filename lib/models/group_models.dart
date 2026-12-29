@@ -25,6 +25,7 @@ class Group {
     this.maxClaims = 0,
     required this.khatmasCompleted,
     this.nextCycleAt,
+    this.createdAt,
   });
 
   final String id;
@@ -51,6 +52,7 @@ class Group {
   final int maxClaims;
   final int khatmasCompleted;
   final DateTime? nextCycleAt;
+  final DateTime? createdAt;
 
   bool get isPrivate => type == 'private';
   bool get isActive => status == 'active';
@@ -82,6 +84,7 @@ class Group {
       maxClaims: _int(d['maxClaims']),
       khatmasCompleted: _int(d['khatmasCompleted']),
       nextCycleAt: _date(d['nextCycleAt']),
+      createdAt: _date(d['createdAt']),
     );
   }
 }

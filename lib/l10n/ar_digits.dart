@@ -1777,6 +1777,14 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get personalEditNothingLeft => _b.personalEditNothingLeft;
   @override
+  String get tabExplore => _b.tabExplore;
+  @override
+  String get joinCodeShort => _b.joinCodeShort;
+  @override
+  String get sortFree => _b.sortFree;
+  @override
+  String get searchMyGroups => _b.searchMyGroups;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

@@ -14,7 +14,6 @@ import 'features/groups/create_group_screen.dart';
 import 'features/groups/explore_screen.dart';
 import 'features/groups/group_board_screen.dart';
 import 'features/groups/group_settings_screen.dart';
-import 'features/groups/groups_screen.dart';
 import 'features/groups/invite_screen.dart';
 import 'features/groups/join_screen.dart';
 import 'features/home/home_screen.dart';
@@ -77,7 +76,8 @@ final appRouter = GoRouter(
 
     // شاشات كاملة فوق التبويبات.
     GoRoute(path: '/create-group', builder: (context, state) => const CreateGroupScreen()),
-    GoRoute(path: '/explore', builder: (context, state) => const ExploreScreen()),
+    // تبويب "مجموعاتي" اتشال (المجموعات كلها في الرئيسية): أي رابط قديم ليه يروح الرئيسية.
+    GoRoute(path: '/groups', redirect: (context, state) => '/home'),
     GoRoute(path: '/notifications', builder: (context, state) => const NotificationsScreen()),
     GoRoute(path: '/messages', builder: (context, state) => const MessagesScreen()),
     GoRoute(path: '/messages/:thread', builder: (context, state) => ThreadScreen(thread: state.pathParameters['thread']!)),
@@ -119,7 +119,7 @@ final appRouter = GoRouter(
           GoRoute(path: '/home', builder: (context, state) => const HomeScreen()),
         ]),
         StatefulShellBranch(routes: [
-          GoRoute(path: '/groups', builder: (context, state) => const GroupsScreen()),
+          GoRoute(path: '/explore', builder: (context, state) => const ExploreScreen()),
         ]),
         StatefulShellBranch(routes: [
           GoRoute(path: '/prayer', builder: (context, state) => const PrayerScreen()),
