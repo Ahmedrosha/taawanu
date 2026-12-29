@@ -278,7 +278,7 @@ class _SegmentCell extends StatelessWidget {
                   ),
                 ),
                 if (later && !taken)
-                  Icon(Icons.schedule, size: 12, color: selected ? Colors.white70 : AppColors.statusProgress),
+                  Icon(Icons.schedule, size: 12, color: selected ? Colors.white70 : AppColors.statusInProgress),
                 if (holder != null)
                   Text(
                     holder!,

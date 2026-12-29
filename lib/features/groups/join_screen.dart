@@ -196,7 +196,7 @@ class _JoinScreenState extends State<JoinScreen> {
                               alignment: AlignmentDirectional.centerStart,
                               child: Text(
                                 t.segmentBusyHint(segmentLabel(t, (_segment! + 1) % p.slots, p.wardQuarters)),
-                                style: TextStyle(fontSize: 12, color: AppColors.statusProgress, height: 1.5),
+                                style: TextStyle(fontSize: 12, color: AppColors.statusInProgress, height: 1.5),
                               ),
                             ),
                           ),
