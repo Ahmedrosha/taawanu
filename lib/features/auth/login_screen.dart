@@ -184,8 +184,9 @@ class _SignInButton extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: dark ? Colors.black : Colors.white,
-          foregroundColor: dark ? Colors.white : AppColors.text,
-          side: BorderSide(color: dark ? Colors.black : AppColors.border),
+          // الزرار أبيض دايمًا، فالكتابة غامقة ثابتة (ألوان الثيم بتفتح في الوضع الليلي وتبان باهتة).
+          foregroundColor: dark ? Colors.white : const Color(0xFF0F172A),
+          side: BorderSide(color: dark ? Colors.black : const Color(0xFFCBD5E1)),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
         child: Row(
@@ -213,9 +214,9 @@ class _GoogleG extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
       ),
-      child: Text('G', style: TextStyle(fontWeight: FontWeight.w700, color: AppColors.blue, fontSize: 14)),
+      child: const Text('G', style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF2563EB), fontSize: 14)),
     );
   }
 }
