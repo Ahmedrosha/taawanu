@@ -24,6 +24,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   /// 'recent' الأحدث | 'name' الاسم | 'free' خانات فاضية أكتر.
   String _sort = 'recent';
+
+  /// عكس الترتيب (الأقدم أول، أو الاسم من الآخر، أو الخانات الأقل).
+  bool _reverse = false;
   String _query = '';
   final _search = TextEditingController();
 
@@ -51,7 +54,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         final old = DateTime(2000);
         out.sort((a, b) => (b.createdAt ?? old).compareTo(a.createdAt ?? old));
     }
-    return out;
+    return _reverse ? out.reversed.toList() : out;
   }
 
   @override
@@ -134,7 +137,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     ),
                     PopupMenuButton<String>(
                       tooltip: t.sortBy,
-                      onSelected: (v) => setState(() => _sort = v),
+                      // نفس الاختيار تاني: يعكس الترتيب.
+                      onSelected: (v) => setState(() {
+                        _reverse = v == _sort ? !_reverse : false;
+                        _sort = v;
+                      }),
                       itemBuilder: (_) => [
                         PopupMenuItem(value: 'recent', child: Text(t.sortRecent)),
                         PopupMenuItem(value: 'name', child: Text(t.sortName)),
@@ -148,6 +155,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           Text(sortLabel, style: TextStyle(fontSize: 12, color: AppColors.accent, fontWeight: FontWeight.w600)),
                         ]),
                       ),
+                    ),
+                    IconButton(
+                      tooltip: t.sortReverse,
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(_reverse ? Icons.arrow_upward : Icons.arrow_downward, size: 18, color: AppColors.accent),
+                      onPressed: () => setState(() => _reverse = !_reverse),
                     ),
                   ],
                 ),

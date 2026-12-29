@@ -39,6 +39,133 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<MyGroup>> _groups = GroupsService.instance.myGroups();
   String _query = '';
   final _search = TextEditingController();
+  late List<String> _pinned = [...Prefs.instance.pinnedGroups];
+  late List<String> _order = [...Prefs.instance.groupsOrder];
+
+  /// المثبّت فوق، وبعده الباقي، وكل قسم بالترتيب اللي اتسحب (واللي مترتّبش بييجي بعده زي ما هو).
+  List<MyGroup> _sorted(List<MyGroup> groups) {
+    int rank(MyGroup g) {
+      final i = _order.indexOf(g.id);
+      return i < 0 ? _order.length + groups.indexOf(g) : i;
+    }
+
+    final out = [...groups]..sort((a, b) => rank(a).compareTo(rank(b)));
+    return [...out.where((g) => _pinned.contains(g.id)), ...out.where((g) => !_pinned.contains(g.id))];
+  }
+
+  void _togglePin(String id) {
+    setState(() => _pinned.contains(id) ? _pinned.remove(id) : _pinned.add(id));
+    Prefs.instance.setPinnedGroups(_pinned);
+  }
+
+  /// دوسة طويلة على كارت المجموعة: تثبيت فوق أو إلغاؤه.
+  void _pinSheet(MyGroup g) {
+    final t = AppLocalizations.of(context);
+    final on = _pinned.contains(g.id);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (c) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(title: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w700))),
+            ListTile(
+              leading: Icon(on ? Icons.push_pin_outlined : Icons.push_pin),
+              title: Text(on ? t.unpinGroup : t.pinGroup),
+              onTap: () {
+                Navigator.pop(c);
+                _togglePin(g.id);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// ترتيب المجموعات بالسحب (والتثبيت من نفس المكان).
+  Future<void> _reorderSheet(List<MyGroup> groups) async {
+    final list = _sorted(groups);
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (c) => StatefulBuilder(
+        builder: (c, setSheet) {
+          final t = AppLocalizations.of(c);
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.sizeOf(c).height * 0.7,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(t.groupsReorderTitle, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17))),
+                        TextButton(onPressed: () => Navigator.pop(c), child: Text(t.personalReorderDone)),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ReorderableListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      buildDefaultDragHandles: false,
+                      itemCount: list.length,
+                      onReorderItem: (oldIndex, newIndex) {
+                        // newIndex جاي مظبوط بعد شيل البند من مكانه.
+                        final g = list.removeAt(oldIndex);
+                        list.insert(newIndex.clamp(0, list.length), g);
+                        setSheet(() {});
+                        setState(() => _order = [for (final x in list) x.id]);
+                        Prefs.instance.setGroupsOrder(_order);
+                      },
+                      itemBuilder: (c, k) {
+                        final g = list[k];
+                        final on = _pinned.contains(g.id);
+                        return Padding(
+                          key: ValueKey('go-${g.id}'),
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Row(
+                              children: [
+                                ReorderableDragStartListener(
+                                  index: k,
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Icon(Icons.drag_handle, color: AppColors.textMuted),
+                                  ),
+                                ),
+                                Expanded(child: Text(g.name, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                IconButton(
+                                  tooltip: on ? t.unpinGroup : t.pinGroup,
+                                  icon: Icon(on ? Icons.push_pin : Icons.push_pin_outlined, color: on ? AppColors.accent : AppColors.textMuted),
+                                  onPressed: () {
+                                    _togglePin(g.id);
+                                    setSheet(() {});
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
   final _kStats = GlobalKey(), _kCard = GlobalKey(), _kRead = GlobalKey(), _kNew = GlobalKey();
 
   @override
@@ -178,7 +305,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 }
                 final key = normalizeArabic(_query.trim().toLowerCase());
-                final shown = key.isEmpty ? groups : [for (final g in groups) if (normalizeArabic(g.name.toLowerCase()).contains(key)) g];
+                final sorted = _sorted(groups);
+                final shown = key.isEmpty ? sorted : [for (final g in sorted) if (normalizeArabic(g.name.toLowerCase()).contains(key)) g];
                 return Column(
                   children: [
                     // البحث بيظهر لما المجموعات تبقى أكتر من ٣.
@@ -203,6 +331,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
+                    // الترتيب بالسحب (لو فيه أكتر من مجموعة). والتثبيت بدوسة طويلة على الكارت.
+                    if (groups.length > 1 && _query.isEmpty)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: () => _reorderSheet(groups),
+                          icon: const Icon(Icons.swap_vert, size: 18),
+                          label: Text(t.personalReorder),
+                          style: TextButton.styleFrom(visualDensity: VisualDensity.compact),
+                        ),
+                      ),
                     if (shown.isEmpty)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 24),
@@ -212,7 +351,14 @@ class _HomeScreenState extends State<HomeScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         // المفتاح بالمجموعة: لو الترتيب اتغيّر، كل كارت يفضل بحالته وبياناته.
-                        child: _HomeGroupCard(key: ValueKey(g.id), groupId: g.id, cardKey: i == 0 ? _kCard : null, readKey: i == 0 ? _kRead : null),
+                        child: _HomeGroupCard(
+                          key: ValueKey(g.id),
+                          groupId: g.id,
+                          cardKey: i == 0 ? _kCard : null,
+                          readKey: i == 0 ? _kRead : null,
+                          pinned: _pinned.contains(g.id),
+                          onLongPress: () => _pinSheet(g),
+                        ),
                       ),
                   ],
                 );
@@ -304,9 +450,13 @@ class _PersonalWardCardState extends State<_PersonalWardCard> {
 }
 
 class _HomeGroupCard extends StatefulWidget {
-  const _HomeGroupCard({super.key, required this.groupId, this.cardKey, this.readKey});
+  const _HomeGroupCard({super.key, required this.groupId, this.cardKey, this.readKey, this.pinned = false, this.onLongPress});
 
   final String groupId;
+
+  /// مثبّتة فوق (بتبان بدبوس)، ودوسة طويلة للتثبيت.
+  final bool pinned;
+  final VoidCallback? onLongPress;
 
   /// مفاتيح الجولة التعريفية (لأول كارت بس).
   final GlobalKey? cardKey, readKey;
@@ -344,12 +494,14 @@ class _HomeGroupCardState extends State<_HomeGroupCard> {
         return InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: () => context.push('/group/${g.id}'),
+          onLongPress: widget.onLongPress,
           child: AppCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
+                    if (widget.pinned) ...[Icon(Icons.push_pin, size: 16, color: AppColors.accent), const SizedBox(width: 6)],
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

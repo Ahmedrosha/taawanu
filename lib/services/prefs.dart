@@ -257,6 +257,10 @@ class Prefs {
   List<String> get pinnedGroups => _p.getStringList('pinnedGroups') ?? const [];
   Future<void> setPinnedGroups(List<String> v) => _p.setStringList('pinnedGroups', v);
 
+  /// ترتيب مجموعاتي في الرئيسية (بالسحب). اللي مش فيه بييجي بعده بترتيبه العادي.
+  List<String> get groupsOrder => _p.getStringList('groupsOrder') ?? const [];
+  Future<void> setGroupsOrder(List<String> v) => _p.setStringList('groupsOrder', v);
+
   /// نصيحة "دوس على الآية للتفسير" بتظهر مرة واحدة.
   /// كارت "دليل الاستخدام" في الرئيسية اتقفل (أو الدليل اتفتح).
   bool get guideCardDone => _p.getBool('guideCardDone') ?? false;

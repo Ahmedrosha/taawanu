@@ -1785,6 +1785,10 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get searchMyGroups => _b.searchMyGroups;
   @override
+  String get sortReverse => _b.sortReverse;
+  @override
+  String get groupsReorderTitle => _b.groupsReorderTitle;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

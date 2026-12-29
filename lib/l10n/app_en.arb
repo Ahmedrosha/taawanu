@@ -1450,6 +1450,8 @@
   "joinCodeShort": "Join by code",
   "sortFree": "Free slots",
   "searchMyGroups": "Search your groups",
+  "sortReverse": "Reverse order",
+  "groupsReorderTitle": "Reorder your groups (drag ≡)",
   "reciterLowQuality": "Lower audio quality",
   "groupGone": "This group no longer exists, or you're no longer a member.",
   "backToGroups": "Back to groups",
