@@ -39,7 +39,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final Stream<List<MyGroup>> _groups = GroupsService.instance.myGroups();
   String _query = '';
   final _search = TextEditingController();
-  late List<String> _pinned = [...Prefs.instance.pinnedGroups];
+  late final List<String> _pinned = [...Prefs.instance.pinnedGroups];
   late List<String> _order = [...Prefs.instance.groupsOrder];
 
   /// المثبّت فوق، وبعده الباقي، وكل قسم بالترتيب اللي اتسحب (واللي مترتّبش بييجي بعده زي ما هو).
