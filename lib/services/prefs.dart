@@ -10,7 +10,17 @@ class Prefs {
   final SharedPreferences _p;
 
   static Future<void> init() async {
-    instance = Prefs._(await SharedPreferences.getInstance());
+    final p = await SharedPreferences.getInstance();
+    // افتراضي المصحف اتغيّر (نص متصل بخط مصحف المدينة) للتنزيل الجديد بس:
+    // اللي عنده التطبيق من قبل ومختارش حاجة، بيفضل على اللي كان شايفه (صفحات / أميري قرآن).
+    if (p.getInt('readerDefaults') == null) {
+      if (p.getKeys().isNotEmpty) {
+        if (p.getString('readerView') == null) await p.setString('readerView', 'pages');
+        if (p.getString('readerFont') == null) await p.setString('readerFont', 'Amiri Quran');
+      }
+      await p.setInt('readerDefaults', 2);
+    }
+    instance = Prefs._(p);
   }
 
   /// اتأكدنا من رابط جوجل بلاي اللي التطبيق اتنزّل منه (مرة واحدة بعد التنزيل).
@@ -32,7 +42,7 @@ class Prefs {
   static const readerFonts = ['KFGQPC Hafs', 'Amiri Quran', 'Scheherazade New', 'Amiri', 'Noto Naskh Arabic'];
   String get readerFont {
     final v = _p.getString('readerFont');
-    return readerFonts.contains(v) ? v! : 'Amiri Quran';
+    return readerFonts.contains(v) ? v! : 'KFGQPC Hafs';
   }
 
   Future<void> setReaderFont(String v) => _p.setString('readerFont', v);
@@ -44,8 +54,8 @@ class Prefs {
   /// خط النص المتصل الفعلي: التجويد بنص التنزيل، فخط حفص بتاع المجمع بيتبدل بأميري قرآن.
   String get textFont => textTajweed && readerFont == 'KFGQPC Hafs' ? 'Amiri Quran' : readerFont;
 
-  /// شكل القراءة: 'pages' = صفحات المصحف (الافتراضي)، 'text' = نص متصل بالحجم اللي يختاره.
-  String get readerView => _p.getString('readerView') == 'text' ? 'text' : 'pages';
+  /// شكل القراءة: 'text' = نص متصل بالحجم اللي يختاره (الافتراضي)، 'pages' = صفحات المصحف.
+  String get readerView => _p.getString('readerView') == 'pages' ? 'pages' : 'text';
   Future<void> setReaderView(String v) => _p.setString('readerView', v);
 
   /// خط الصفحات: 'hafs' = خط حفص (جوه التطبيق)، 'qpc' = خطوط صفحات المجمع (بتتحمّل).
