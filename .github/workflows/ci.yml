@@ -26,6 +26,8 @@ jobs:
       - run: flutter gen-l10n
       - name: Arabic digits wrapper up to date
         run: python3 tools/gen_ar_digits.py --check
+      - name: Server texts file is valid
+        run: python3 tools/check_texts.py
       - name: Analyze
         run: |
           set +e

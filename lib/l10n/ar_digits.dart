@@ -2,8 +2,1945 @@
 // ignore_for_file: type=lint
 import 'package:flutter/widgets.dart';
 
+import '../services/remote_texts.dart';
 import 'digits.dart';
 import 'gen/app_localizations.dart';
+
+/// النصوص الثابتة (من غير متغيرات) ممكن تتغيّر من السيرفر: شوف RemoteTexts. الباقي زي ما هو.
+class RemoteLocalizations extends AppLocalizations {
+  RemoteLocalizations(this._b) : super(_b.localeName);
+  final AppLocalizations _b;
+
+  String _r(String key, String base) => RemoteTexts.of(localeName, key) ?? base;
+
+  String _rp(String key, Map<String, Object> args, String Function() base) {
+    var s = RemoteTexts.of(localeName, key);
+    if (s == null) return base();
+    args.forEach((k, v) => s = s!.replaceAll('{$k}', '$v'));
+    return s!;
+  }
+
+  @override
+  String get appName => _r('appName', _b.appName);
+  @override
+  String get tabHome => _r('tabHome', _b.tabHome);
+  @override
+  String get tabGroups => _r('tabGroups', _b.tabGroups);
+  @override
+  String get tabAdhkar => _r('tabAdhkar', _b.tabAdhkar);
+  @override
+  String get tabProfile => _r('tabProfile', _b.tabProfile);
+  @override
+  String get greeting => _r('greeting', _b.greeting);
+  @override
+  String get comingSoon => _r('comingSoon', _b.comingSoon);
+  @override
+  String get language => _r('language', _b.language);
+  @override
+  String get arabic => _r('arabic', _b.arabic);
+  @override
+  String get english => _r('english', _b.english);
+  @override
+  String get tagline => _r('tagline', _b.tagline);
+  @override
+  String get signInWithGoogle => _r('signInWithGoogle', _b.signInWithGoogle);
+  @override
+  String get signInWithApple => _r('signInWithApple', _b.signInWithApple);
+  @override
+  String get signInFailed => _r('signInFailed', _b.signInFailed);
+  @override
+  String get signInNoInternet => _r('signInNoInternet', _b.signInNoInternet);
+  @override
+  String get signInNoGoogleAccount => _r('signInNoGoogleAccount', _b.signInNoGoogleAccount);
+  @override
+  String get signInConfigError => _r('signInConfigError', _b.signInConfigError);
+  @override
+  String get signInSignupClosed => _r('signInSignupClosed', _b.signInSignupClosed);
+  @override
+  String get signInAccountDisabled => _r('signInAccountDisabled', _b.signInAccountDisabled);
+  @override
+  String get signInWrongCredentials => _r('signInWrongCredentials', _b.signInWrongCredentials);
+  @override
+  String get signInTooMany => _r('signInTooMany', _b.signInTooMany);
+  @override
+  String errorCode(String code) => _rp('errorCode', {'code': code}, () => _b.errorCode(code));
+  @override
+  String get signOut => _r('signOut', _b.signOut);
+  @override
+  String get defaultUserName => _r('defaultUserName', _b.defaultUserName);
+  @override
+  String get groupsEmptyTitle => _r('groupsEmptyTitle', _b.groupsEmptyTitle);
+  @override
+  String get groupsEmptyBody => _r('groupsEmptyBody', _b.groupsEmptyBody);
+  @override
+  String get newGroup => _r('newGroup', _b.newGroup);
+  @override
+  String get createGroup => _r('createGroup', _b.createGroup);
+  @override
+  String get groupName => _r('groupName', _b.groupName);
+  @override
+  String get groupNameHint => _r('groupNameHint', _b.groupNameHint);
+  @override
+  String get nameRequired => _r('nameRequired', _b.nameRequired);
+  @override
+  String get groupType => _r('groupType', _b.groupType);
+  @override
+  String get groupTypePrivate => _r('groupTypePrivate', _b.groupTypePrivate);
+  @override
+  String get groupTypePublic => _r('groupTypePublic', _b.groupTypePublic);
+  @override
+  String get typePrivateShort => _r('typePrivateShort', _b.typePrivateShort);
+  @override
+  String get typePublicShort => _r('typePublicShort', _b.typePublicShort);
+  @override
+  String get wardLabel => _r('wardLabel', _b.wardLabel);
+  @override
+  String slotsInfo(int slots) => _rp('slotsInfo', {'slots': slots}, () => _b.slotsInfo(slots));
+  @override
+  String get cycleLabel => _r('cycleLabel', _b.cycleLabel);
+  @override
+  String get unitDay => _r('unitDay', _b.unitDay);
+  @override
+  String get unitWeek => _r('unitWeek', _b.unitWeek);
+  @override
+  String get unitMonth => _r('unitMonth', _b.unitMonth);
+  @override
+  String get startDayLabel => _r('startDayLabel', _b.startDayLabel);
+  @override
+  String get startHourLabel => _r('startHourLabel', _b.startHourLabel);
+  @override
+  String get startDayOfMonthLabel => _r('startDayOfMonthLabel', _b.startDayOfMonthLabel);
+  @override
+  String get lateLabel => _r('lateLabel', _b.lateLabel);
+  @override
+  String get lateAsk => _r('lateAsk', _b.lateAsk);
+  @override
+  String get lateCarry => _r('lateCarry', _b.lateCarry);
+  @override
+  String get lateDistribute => _r('lateDistribute', _b.lateDistribute);
+  @override
+  String get lateVolunteer => _r('lateVolunteer', _b.lateVolunteer);
+  @override
+  String get groupCreated => _r('groupCreated', _b.groupCreated);
+  @override
+  String get createFailed => _r('createFailed', _b.createFailed);
+  @override
+  String get roleAdmin => _r('roleAdmin', _b.roleAdmin);
+  @override
+  String get roleAssistant => _r('roleAssistant', _b.roleAssistant);
+  @override
+  String get roleMember => _r('roleMember', _b.roleMember);
+  @override
+  String get wardQuarter => _r('wardQuarter', _b.wardQuarter);
+  @override
+  String get wardHalfHizb => _r('wardHalfHizb', _b.wardHalfHizb);
+  @override
+  String get wardHizb => _r('wardHizb', _b.wardHizb);
+  @override
+  String get wardJuz => _r('wardJuz', _b.wardJuz);
+  @override
+  String get wardJuzAndHalf => _r('wardJuzAndHalf', _b.wardJuzAndHalf);
+  @override
+  String get wardTwoJuz => _r('wardTwoJuz', _b.wardTwoJuz);
+  @override
+  String get wardThreeJuz => _r('wardThreeJuz', _b.wardThreeJuz);
+  @override
+  String get wardFiveJuz => _r('wardFiveJuz', _b.wardFiveJuz);
+  @override
+  String get actionFailed => _r('actionFailed', _b.actionFailed);
+  @override
+  String get adhkarMorning => _r('adhkarMorning', _b.adhkarMorning);
+  @override
+  String get adhkarEvening => _r('adhkarEvening', _b.adhkarEvening);
+  @override
+  String get adhkarAfterPrayer => _r('adhkarAfterPrayer', _b.adhkarAfterPrayer);
+  @override
+  String get adhkarSleep => _r('adhkarSleep', _b.adhkarSleep);
+  @override
+  String get all => _r('all', _b.all);
+  @override
+  String get alreadyMember => _r('alreadyMember', _b.alreadyMember);
+  @override
+  String get assignToMember => _r('assignToMember', _b.assignToMember);
+  @override
+  String assignedTo(String name) => _rp('assignedTo', {'name': name}, () => _b.assignedTo(name));
+  @override
+  String get badgeFirstKhatma => _r('badgeFirstKhatma', _b.badgeFirstKhatma);
+  @override
+  String get badgePersonal => _r('badgePersonal', _b.badgePersonal);
+  @override
+  String get badgeRescuer => _r('badgeRescuer', _b.badgeRescuer);
+  @override
+  String get badgeStarter => _r('badgeStarter', _b.badgeStarter);
+  @override
+  String get badgeStreak12 => _r('badgeStreak12', _b.badgeStreak12);
+  @override
+  String get badgeStreak4 => _r('badgeStreak4', _b.badgeStreak4);
+  @override
+  String get badges => _r('badges', _b.badges);
+  @override
+  String get cancel => _r('cancel', _b.cancel);
+  @override
+  String get commitment => _r('commitment', _b.commitment);
+  @override
+  String get confirm => _r('confirm', _b.confirm);
+  @override
+  String get continueReading => _r('continueReading', _b.continueReading);
+  @override
+  String get continueText => _r('continueText', _b.continueText);
+  @override
+  String get copied => _r('copied', _b.copied);
+  @override
+  String get copyLink => _r('copyLink', _b.copyLink);
+  @override
+  String get createLink => _r('createLink', _b.createLink);
+  @override
+  String get cycleChangeNote => _r('cycleChangeNote', _b.cycleChangeNote);
+  @override
+  String get cycleEnded => _r('cycleEnded', _b.cycleEnded);
+  @override
+  String cycleN(int n) => _rp('cycleN', {'n': n}, () => _b.cycleN(n));
+  @override
+  String get cycleWord => _r('cycleWord', _b.cycleWord);
+  @override
+  String get days1 => _r('days1', _b.days1);
+  @override
+  String get days30 => _r('days30', _b.days30);
+  @override
+  String get days7 => _r('days7', _b.days7);
+  @override
+  String daysLeft(int n) => _rp('daysLeft', {'n': n}, () => _b.daysLeft(n));
+  @override
+  String get deleteConfirm => _r('deleteConfirm', _b.deleteConfirm);
+  @override
+  String get deleteGroup => _r('deleteGroup', _b.deleteGroup);
+  @override
+  String get detailsAndJoin => _r('detailsAndJoin', _b.detailsAndJoin);
+  @override
+  String get doneCheck => _r('doneCheck', _b.doneCheck);
+  @override
+  String earnedPoints(int n) => _rp('earnedPoints', {'n': n}, () => _b.earnedPoints(n));
+  @override
+  String get explore => _r('explore', _b.explore);
+  @override
+  String get exploreEmpty => _r('exploreEmpty', _b.exploreEmpty);
+  @override
+  String get extraPortions => _r('extraPortions', _b.extraPortions);
+  @override
+  String get extraPortionsBody => _r('extraPortionsBody', _b.extraPortionsBody);
+  @override
+  String get finishPortionExtra => _r('finishPortionExtra', _b.finishPortionExtra);
+  @override
+  String get finishedPortion => _r('finishedPortion', _b.finishedPortion);
+  @override
+  String freeSlots(int n) => _rp('freeSlots', {'n': n}, () => _b.freeSlots(n));
+  @override
+  String fromTo(String from, String to) => _rp('fromTo', {'from': from, 'to': to}, () => _b.fromTo(from, to));
+  @override
+  String get groupForming => _r('groupForming', _b.groupForming);
+  @override
+  String groupFormingBody(int members, int slots) => _rp('groupFormingBody', {'members': members, 'slots': slots}, () => _b.groupFormingBody(members, slots));
+  @override
+  String get groupFull => _r('groupFull', _b.groupFull);
+  @override
+  String groupKhatmas(int n) => _rp('groupKhatmas', {'n': n}, () => _b.groupKhatmas(n));
+  @override
+  String get groupOpen => _r('groupOpen', _b.groupOpen);
+  @override
+  String get groupSettings => _r('groupSettings', _b.groupSettings);
+  @override
+  String hizbLabel(int n) => _rp('hizbLabel', {'n': n}, () => _b.hizbLabel(n));
+  @override
+  String hizbRange(int a, int b) => _rp('hizbRange', {'a': a, 'b': b}, () => _b.hizbRange(a, b));
+  @override
+  String get homeNoGroups => _r('homeNoGroups', _b.homeNoGroups);
+  @override
+  String hoursLeft(int n) => _rp('hoursLeft', {'n': n}, () => _b.hoursLeft(n));
+  @override
+  String get invite => _r('invite', _b.invite);
+  @override
+  String get inviteInvalid => _r('inviteInvalid', _b.inviteInvalid);
+  @override
+  String inviteMessage(String group, String ward, String link) => _rp('inviteMessage', {'group': group, 'ward': ward, 'link': link}, () => _b.inviteMessage(group, ward, link));
+  @override
+  String get inviteTitle => _r('inviteTitle', _b.inviteTitle);
+  @override
+  String invitedBy(String name) => _rp('invitedBy', {'name': name}, () => _b.invitedBy(name));
+  @override
+  String get joinGroup => _r('joinGroup', _b.joinGroup);
+  @override
+  String get joinWithCode => _r('joinWithCode', _b.joinWithCode);
+  @override
+  String juzEquivalent(String n) => _rp('juzEquivalent', {'n': n}, () => _b.juzEquivalent(n));
+  @override
+  String juzLabel(int n) => _rp('juzLabel', {'n': n}, () => _b.juzLabel(n));
+  @override
+  String juzRange(int a, int b) => _rp('juzRange', {'a': a, 'b': b}, () => _b.juzRange(a, b));
+  @override
+  String get khatmaCompleteBanner => _r('khatmaCompleteBanner', _b.khatmaCompleteBanner);
+  @override
+  String get khatmaMap => _r('khatmaMap', _b.khatmaMap);
+  @override
+  String get khatmaNotStarted => _r('khatmaNotStarted', _b.khatmaNotStarted);
+  @override
+  String khatmasCount(int n) => _rp('khatmasCount', {'n': n}, () => _b.khatmasCount(n));
+  @override
+  String get khatmasLabel => _r('khatmasLabel', _b.khatmasLabel);
+  @override
+  String get leaveConfirm => _r('leaveConfirm', _b.leaveConfirm);
+  @override
+  String get leaveGroup => _r('leaveGroup', _b.leaveGroup);
+  @override
+  String get linkValidity => _r('linkValidity', _b.linkValidity);
+  @override
+  String get longestStreakTitle => _r('longestStreakTitle', _b.longestStreakTitle);
+  @override
+  String get makeAdmin => _r('makeAdmin', _b.makeAdmin);
+  @override
+  String makeAdminConfirm(String name) => _rp('makeAdminConfirm', {'name': name}, () => _b.makeAdminConfirm(name));
+  @override
+  String get makeAssistant => _r('makeAssistant', _b.makeAssistant);
+  @override
+  String get makeMember => _r('makeMember', _b.makeMember);
+  @override
+  String get makeOpen => _r('makeOpen', _b.makeOpen);
+  @override
+  String get markQuarterDone => _r('markQuarterDone', _b.markQuarterDone);
+  @override
+  String get maxUses => _r('maxUses', _b.maxUses);
+  @override
+  String get members => _r('members', _b.members);
+  @override
+  String membersCount(int n, int slots) => _rp('membersCount', {'n': n, 'slots': slots}, () => _b.membersCount(n, slots));
+  @override
+  String get membersWord => _r('membersWord', _b.membersWord);
+  @override
+  String get noPortionThisCycle => _r('noPortionThisCycle', _b.noPortionThisCycle);
+  @override
+  String get notNow => _r('notNow', _b.notNow);
+  @override
+  String onTimeOf(int a, int b) => _rp('onTimeOf', {'a': a, 'b': b}, () => _b.onTimeOf(a, b));
+  @override
+  String get openGroup => _r('openGroup', _b.openGroup);
+  @override
+  String get pasteLinkHint => _r('pasteLinkHint', _b.pasteLinkHint);
+  @override
+  String personalKhatmas(int n) => _rp('personalKhatmas', {'n': n}, () => _b.personalKhatmas(n));
+  @override
+  String pointsN(int n) => _rp('pointsN', {'n': n}, () => _b.pointsN(n));
+  @override
+  String get pointsWord => _r('pointsWord', _b.pointsWord);
+  @override
+  String get portionDone => _r('portionDone', _b.portionDone);
+  @override
+  String get privateInviteNote => _r('privateInviteNote', _b.privateInviteNote);
+  @override
+  String quarterLabel(int n) => _rp('quarterLabel', {'n': n}, () => _b.quarterLabel(n));
+  @override
+  String quarterRange(int a, int b) => _rp('quarterRange', {'a': a, 'b': b}, () => _b.quarterRange(a, b));
+  @override
+  String quartersProgress(int read, int total) => _rp('quartersProgress', {'read': read, 'total': total}, () => _b.quartersProgress(read, total));
+  @override
+  String get quartersReadLabel => _r('quartersReadLabel', _b.quartersReadLabel);
+  @override
+  String get readNow => _r('readNow', _b.readNow);
+  @override
+  String get removeFromGroup => _r('removeFromGroup', _b.removeFromGroup);
+  @override
+  String get reset => _r('reset', _b.reset);
+  @override
+  String get retry => _r('retry', _b.retry);
+  @override
+  String get save => _r('save', _b.save);
+  @override
+  String get saved => _r('saved', _b.saved);
+  @override
+  String get sendWhatsApp => _r('sendWhatsApp', _b.sendWhatsApp);
+  @override
+  String get startKhatma => _r('startKhatma', _b.startKhatma);
+  @override
+  String get startKhatmaConfirm => _r('startKhatmaConfirm', _b.startKhatmaConfirm);
+  @override
+  String get statusDone => _r('statusDone', _b.statusDone);
+  @override
+  String get statusInProgress => _r('statusInProgress', _b.statusInProgress);
+  @override
+  String get statusLate => _r('statusLate', _b.statusLate);
+  @override
+  String get statusOpen => _r('statusOpen', _b.statusOpen);
+  @override
+  String get statusPending => _r('statusPending', _b.statusPending);
+  @override
+  String get streakCycles => _r('streakCycles', _b.streakCycles);
+  @override
+  String get take => _r('take', _b.take);
+  @override
+  String get tapToCount => _r('tapToCount', _b.tapToCount);
+  @override
+  String get textSize => _r('textSize', _b.textSize);
+  @override
+  String get totalPoints => _r('totalPoints', _b.totalPoints);
+  @override
+  String get usesFive => _r('usesFive', _b.usesFive);
+  @override
+  String get usesOne => _r('usesOne', _b.usesOne);
+  @override
+  String get usesSlots => _r('usesSlots', _b.usesSlots);
+  @override
+  String get waitingForAdmin => _r('waitingForAdmin', _b.waitingForAdmin);
+  @override
+  String get wardWord => _r('wardWord', _b.wardWord);
+  @override
+  String get you => _r('you', _b.you);
+  @override
+  String get yourPortion => _r('yourPortion', _b.yourPortion);
+  @override
+  String get yourPortions => _r('yourPortions', _b.yourPortions);
+  @override
+  String get deleteAccount => _r('deleteAccount', _b.deleteAccount);
+  @override
+  String get deleteAccountConfirm => _r('deleteAccountConfirm', _b.deleteAccountConfirm);
+  @override
+  String get yourStartLabel => _r('yourStartLabel', _b.yourStartLabel);
+  @override
+  String get yourStartHint => _r('yourStartHint', _b.yourStartHint);
+  @override
+  String get yourStartHintActive => _r('yourStartHintActive', _b.yourStartHintActive);
+  @override
+  String get chooseStartTitle => _r('chooseStartTitle', _b.chooseStartTitle);
+  @override
+  String get chooseStartBody => _r('chooseStartBody', _b.chooseStartBody);
+  @override
+  String get segmentTaken => _r('segmentTaken', _b.segmentTaken);
+  @override
+  String get changePortion => _r('changePortion', _b.changePortion);
+  @override
+  String get changePortionNote => _r('changePortionNote', _b.changePortionNote);
+  @override
+  String get changePortionNoteActive => _r('changePortionNoteActive', _b.changePortionNoteActive);
+  @override
+  String get reviewerSignIn => _r('reviewerSignIn', _b.reviewerSignIn);
+  @override
+  String get email => _r('email', _b.email);
+  @override
+  String get password => _r('password', _b.password);
+  @override
+  String get signIn => _r('signIn', _b.signIn);
+  @override
+  String get recordProgress => _r('recordProgress', _b.recordProgress);
+  @override
+  String recordProgressTitle(String name) => _rp('recordProgressTitle', {'name': name}, () => _b.recordProgressTitle(name));
+  @override
+  String get recordProgressNote => _r('recordProgressNote', _b.recordProgressNote);
+  @override
+  String get markWholeDone => _r('markWholeDone', _b.markWholeDone);
+  @override
+  String recordedBySelf(String name) => _rp('recordedBySelf', {'name': name}, () => _b.recordedBySelf(name));
+  @override
+  String get tapToRecordHint => _r('tapToRecordHint', _b.tapToRecordHint);
+  @override
+  String get markPortionDoneByAdmin => _r('markPortionDoneByAdmin', _b.markPortionDoneByAdmin);
+  @override
+  String get recordedByAdminNote => _r('recordedByAdminNote', _b.recordedByAdminNote);
+  @override
+  String get tabPrayer => _r('tabPrayer', _b.tabPrayer);
+  @override
+  String get prayerFajr => _r('prayerFajr', _b.prayerFajr);
+  @override
+  String get prayerSunrise => _r('prayerSunrise', _b.prayerSunrise);
+  @override
+  String get prayerDhuhr => _r('prayerDhuhr', _b.prayerDhuhr);
+  @override
+  String get prayerAsr => _r('prayerAsr', _b.prayerAsr);
+  @override
+  String get prayerMaghrib => _r('prayerMaghrib', _b.prayerMaghrib);
+  @override
+  String get prayerIsha => _r('prayerIsha', _b.prayerIsha);
+  @override
+  String get methodUmmAlQura => _r('methodUmmAlQura', _b.methodUmmAlQura);
+  @override
+  String get methodEgypt => _r('methodEgypt', _b.methodEgypt);
+  @override
+  String get methodGulf => _r('methodGulf', _b.methodGulf);
+  @override
+  String get methodKuwait => _r('methodKuwait', _b.methodKuwait);
+  @override
+  String get methodQatar => _r('methodQatar', _b.methodQatar);
+  @override
+  String get methodMwl => _r('methodMwl', _b.methodMwl);
+  @override
+  String get methodKarachi => _r('methodKarachi', _b.methodKarachi);
+  @override
+  String get methodIsna => _r('methodIsna', _b.methodIsna);
+  @override
+  String get methodTurkey => _r('methodTurkey', _b.methodTurkey);
+  @override
+  String get methodSingapore => _r('methodSingapore', _b.methodSingapore);
+  @override
+  String methodAuto(String method) => _rp('methodAuto', {'method': method}, () => _b.methodAuto(method));
+  @override
+  String inMinutes(int n) => _rp('inMinutes', {'n': n}, () => _b.inMinutes(n));
+  @override
+  String inHoursMinutes(int h, int m) => _rp('inHoursMinutes', {'h': h, 'm': m}, () => _b.inHoursMinutes(h, m));
+  @override
+  String get nextPrayer => _r('nextPrayer', _b.nextPrayer);
+  @override
+  String get prayerSettings => _r('prayerSettings', _b.prayerSettings);
+  @override
+  String get calculationMethod => _r('calculationMethod', _b.calculationMethod);
+  @override
+  String get asrMethod => _r('asrMethod', _b.asrMethod);
+  @override
+  String get asrStandard => _r('asrStandard', _b.asrStandard);
+  @override
+  String get asrHanafi => _r('asrHanafi', _b.asrHanafi);
+  @override
+  String get currentLocation => _r('currentLocation', _b.currentLocation);
+  @override
+  String get useMyLocation => _r('useMyLocation', _b.useMyLocation);
+  @override
+  String get chooseCity => _r('chooseCity', _b.chooseCity);
+  @override
+  String get prayerNeedLocation => _r('prayerNeedLocation', _b.prayerNeedLocation);
+  @override
+  String get locationPrivacyNote => _r('locationPrivacyNote', _b.locationPrivacyNote);
+  @override
+  String get locationServiceOff => _r('locationServiceOff', _b.locationServiceOff);
+  @override
+  String get locationDenied => _r('locationDenied', _b.locationDenied);
+  @override
+  String get locationDeniedForever => _r('locationDeniedForever', _b.locationDeniedForever);
+  @override
+  String get locationFailed => _r('locationFailed', _b.locationFailed);
+  @override
+  String get openSettings => _r('openSettings', _b.openSettings);
+  @override
+  String get qiblaDirection => _r('qiblaDirection', _b.qiblaDirection);
+  @override
+  String qiblaBearing(int deg) => _rp('qiblaBearing', {'deg': deg}, () => _b.qiblaBearing(deg));
+  @override
+  String noCompass(int deg) => _rp('noCompass', {'deg': deg}, () => _b.noCompass(deg));
+  @override
+  String get facingQibla => _r('facingQibla', _b.facingQibla);
+  @override
+  String get turnRight => _r('turnRight', _b.turnRight);
+  @override
+  String get turnLeft => _r('turnLeft', _b.turnLeft);
+  @override
+  String distanceToMakkah(int km) => _rp('distanceToMakkah', {'km': km}, () => _b.distanceToMakkah(km));
+  @override
+  String get calibrateCompass => _r('calibrateCompass', _b.calibrateCompass);
+  @override
+  String get qiblaTip => _r('qiblaTip', _b.qiblaTip);
+  @override
+  String get setupPrayerTimes => _r('setupPrayerTimes', _b.setupPrayerTimes);
+  @override
+  String get recordFromExtraPortions => _r('recordFromExtraPortions', _b.recordFromExtraPortions);
+  @override
+  String get open => _r('open', _b.open);
+  @override
+  String get undo => _r('undo', _b.undo);
+  @override
+  String get undone => _r('undone', _b.undone);
+  @override
+  String undoneWithPoints(int n) => _rp('undoneWithPoints', {'n': n}, () => _b.undoneWithPoints(n));
+  @override
+  String get undoDoneConfirm => _r('undoDoneConfirm', _b.undoDoneConfirm);
+  @override
+  String get confirmFinishTitle => _r('confirmFinishTitle', _b.confirmFinishTitle);
+  @override
+  String get confirmFinishBody => _r('confirmFinishBody', _b.confirmFinishBody);
+  @override
+  String get undoSelfDoneNote => _r('undoSelfDoneNote', _b.undoSelfDoneNote);
+  @override
+  String get mushafSettings => _r('mushafSettings', _b.mushafSettings);
+  @override
+  String get fontType => _r('fontType', _b.fontType);
+  @override
+  String get fontAmiriQuran => _r('fontAmiriQuran', _b.fontAmiriQuran);
+  @override
+  String get fontScheherazade => _r('fontScheherazade', _b.fontScheherazade);
+  @override
+  String get fontAmiri => _r('fontAmiri', _b.fontAmiri);
+  @override
+  String get fontNaskh => _r('fontNaskh', _b.fontNaskh);
+  @override
+  String get quranTextSource => _r('quranTextSource', _b.quranTextSource);
+  @override
+  String get fontMadinah => _r('fontMadinah', _b.fontMadinah);
+  @override
+  String get quranTextSourceMadinah => _r('quranTextSourceMadinah', _b.quranTextSourceMadinah);
+  @override
+  String get appearance => _r('appearance', _b.appearance);
+  @override
+  String get themeSystem => _r('themeSystem', _b.themeSystem);
+  @override
+  String get themeLight => _r('themeLight', _b.themeLight);
+  @override
+  String get themeDark => _r('themeDark', _b.themeDark);
+  @override
+  String moveAppliesNext(String label) => _rp('moveAppliesNext', {'label': label}, () => _b.moveAppliesNext(label));
+  @override
+  String fromNextCycle(String label) => _rp('fromNextCycle', {'label': label}, () => _b.fromNextCycle(label));
+  @override
+  String get prayerAlerts => _r('prayerAlerts', _b.prayerAlerts);
+  @override
+  String get prayerAlertsHint => _r('prayerAlertsHint', _b.prayerAlertsHint);
+  @override
+  String get prayerReminder => _r('prayerReminder', _b.prayerReminder);
+  @override
+  String get reminderOff => _r('reminderOff', _b.reminderOff);
+  @override
+  String minutesShort(int m) => _rp('minutesShort', {'m': m}, () => _b.minutesShort(m));
+  @override
+  String get notificationsDenied => _r('notificationsDenied', _b.notificationsDenied);
+  @override
+  String get hisnMuslim => _r('hisnMuslim', _b.hisnMuslim);
+  @override
+  String get searchHisn => _r('searchHisn', _b.searchHisn);
+  @override
+  String get noResults => _r('noResults', _b.noResults);
+  @override
+  String get footnotes => _r('footnotes', _b.footnotes);
+  @override
+  String get hisnSource => _r('hisnSource', _b.hisnSource);
+  @override
+  String get switchedToText => _r('switchedToText', _b.switchedToText);
+  @override
+  String get enlargeText => _r('enlargeText', _b.enlargeText);
+  @override
+  String get mushafPagesView => _r('mushafPagesView', _b.mushafPagesView);
+  @override
+  String get mushafFontOffline => _r('mushafFontOffline', _b.mushafFontOffline);
+  @override
+  String get useHafsPages => _r('useHafsPages', _b.useHafsPages);
+  @override
+  String get readingView => _r('readingView', _b.readingView);
+  @override
+  String get viewPages => _r('viewPages', _b.viewPages);
+  @override
+  String get viewText => _r('viewText', _b.viewText);
+  @override
+  String get pageStyle => _r('pageStyle', _b.pageStyle);
+  @override
+  String get pageStyleHafs => _r('pageStyleHafs', _b.pageStyleHafs);
+  @override
+  String get pageStyleQpc => _r('pageStyleQpc', _b.pageStyleQpc);
+  @override
+  String get pagesNote => _r('pagesNote', _b.pagesNote);
+  @override
+  String get qpcNote => _r('qpcNote', _b.qpcNote);
+  @override
+  String get downloadAllPages => _r('downloadAllPages', _b.downloadAllPages);
+  @override
+  String downloadingPages(int percent) => _rp('downloadingPages', {'percent': percent}, () => _b.downloadingPages(percent));
+  @override
+  String pagesDownloaded(String n) => _rp('pagesDownloaded', {'n': n}, () => _b.pagesDownloaded(n));
+  @override
+  String get deleteDownloadedPages => _r('deleteDownloadedPages', _b.deleteDownloadedPages);
+  @override
+  String get downloadFailed => _r('downloadFailed', _b.downloadFailed);
+  @override
+  String get textViewSettings => _r('textViewSettings', _b.textViewSettings);
+  @override
+  String get assignPortions => _r('assignPortions', _b.assignPortions);
+  @override
+  String get assignHint => _r('assignHint', _b.assignHint);
+  @override
+  String membersWithoutPortion(int n) => _rp('membersWithoutPortion', {'n': n}, () => _b.membersWithoutPortion(n));
+  @override
+  String get showWho => _r('showWho', _b.showWho);
+  @override
+  String whoTakes(String label) => _rp('whoTakes', {'label': label}, () => _b.whoTakes(label));
+  @override
+  String get withoutPortionFirst => _r('withoutPortionFirst', _b.withoutPortionFirst);
+  @override
+  String get noPortionShort => _r('noPortionShort', _b.noPortionShort);
+  @override
+  String get currentHolder => _r('currentHolder', _b.currentHolder);
+  @override
+  String get extraPortionTag => _r('extraPortionTag', _b.extraPortionTag);
+  @override
+  String swapTitle(String label, String name) => _rp('swapTitle', {'label': label, 'name': name}, () => _b.swapTitle(label, name));
+  @override
+  String swapBody(String me, String newLabel, String other, String oldLabel) => _rp('swapBody', {'me': me, 'newLabel': newLabel, 'other': other, 'oldLabel': oldLabel}, () => _b.swapBody(me, newLabel, other, oldLabel));
+  @override
+  String volunteerBody(String name, String me) => _rp('volunteerBody', {'name': name, 'me': me}, () => _b.volunteerBody(name, me));
+  @override
+  String get moveTitle => _r('moveTitle', _b.moveTitle);
+  @override
+  String moveBody(String me, String label) => _rp('moveBody', {'me': me, 'label': label}, () => _b.moveBody(me, label));
+  @override
+  String clearedWarning(String name, int read, int total) => _rp('clearedWarning', {'name': name, 'read': read, 'total': total}, () => _b.clearedWarning(name, read, total));
+  @override
+  String get confirmSwap => _r('confirmSwap', _b.confirmSwap);
+  @override
+  String get portionChanged => _r('portionChanged', _b.portionChanged);
+  @override
+  String get segmentTakenError => _r('segmentTakenError', _b.segmentTakenError);
+  @override
+  String get alreadyStartedError => _r('alreadyStartedError', _b.alreadyStartedError);
+  @override
+  String get changeMyPortion => _r('changeMyPortion', _b.changeMyPortion);
+  @override
+  String get changeMyPortionNote => _r('changeMyPortionNote', _b.changeMyPortionNote);
+  @override
+  String get readToQuarterEnd => _r('readToQuarterEnd', _b.readToQuarterEnd);
+  @override
+  String get nextQuarterLocked => _r('nextQuarterLocked', _b.nextQuarterLocked);
+  @override
+  String get defaultTag => _r('defaultTag', _b.defaultTag);
+  @override
+  String get textViewOnlyNote => _r('textViewOnlyNote', _b.textViewOnlyNote);
+  @override
+  String get filterManaged => _r('filterManaged', _b.filterManaged);
+  @override
+  String get filterMember => _r('filterMember', _b.filterMember);
+  @override
+  String get sortBy => _r('sortBy', _b.sortBy);
+  @override
+  String get sortRecent => _r('sortRecent', _b.sortRecent);
+  @override
+  String get sortName => _r('sortName', _b.sortName);
+  @override
+  String get sortPending => _r('sortPending', _b.sortPending);
+  @override
+  String get sortSize => _r('sortSize', _b.sortSize);
+  @override
+  String get searchGroups => _r('searchGroups', _b.searchGroups);
+  @override
+  String get pinnedSection => _r('pinnedSection', _b.pinnedSection);
+  @override
+  String get pinGroup => _r('pinGroup', _b.pinGroup);
+  @override
+  String get unpinGroup => _r('unpinGroup', _b.unpinGroup);
+  @override
+  String get noGroupsMatch => _r('noGroupsMatch', _b.noGroupsMatch);
+  @override
+  String get clearFilters => _r('clearFilters', _b.clearFilters);
+  @override
+  String myPortionProgress(int read, int count) => _rp('myPortionProgress', {'read': read, 'count': count}, () => _b.myPortionProgress(read, count));
+  @override
+  String get myPortionDoneShort => _r('myPortionDoneShort', _b.myPortionDoneShort);
+  @override
+  String get groupNotStartedShort => _r('groupNotStartedShort', _b.groupNotStartedShort);
+  @override
+  String get noPortionThisCycleShort => _r('noPortionThisCycleShort', _b.noPortionThisCycleShort);
+  @override
+  String groupMembersN(int n) => _rp('groupMembersN', {'n': n}, () => _b.groupMembersN(n));
+  @override
+  String khatmaPercent(int percent) => _rp('khatmaPercent', {'percent': percent}, () => _b.khatmaPercent(percent));
+  @override
+  String get tapJuzHint => _r('tapJuzHint', _b.tapJuzHint);
+  @override
+  String get previousAyah => _r('previousAyah', _b.previousAyah);
+  @override
+  String get nextAyah => _r('nextAyah', _b.nextAyah);
+  @override
+  String ayahRef(String surah, int ayah) => _rp('ayahRef', {'surah': surah, 'ayah': ayah}, () => _b.ayahRef(surah, ayah));
+  @override
+  String get tafsirUnavailable => _r('tafsirUnavailable', _b.tafsirUnavailable);
+  @override
+  String get tafsirTip => _r('tafsirTip', _b.tafsirTip);
+  @override
+  String get tafsirOffline => _r('tafsirOffline', _b.tafsirOffline);
+  @override
+  String tafsirGroup(int from, int to) => _rp('tafsirGroup', {'from': from, 'to': to}, () => _b.tafsirGroup(from, to));
+  @override
+  String get listen => _r('listen', _b.listen);
+  @override
+  String get listenFromHere => _r('listenFromHere', _b.listenFromHere);
+  @override
+  String get pause => _r('pause', _b.pause);
+  @override
+  String get stopRecitation => _r('stopRecitation', _b.stopRecitation);
+  @override
+  String get downloadPortionAudio => _r('downloadPortionAudio', _b.downloadPortionAudio);
+  @override
+  String get audioDownloaded => _r('audioDownloaded', _b.audioDownloaded);
+  @override
+  String get reciter => _r('reciter', _b.reciter);
+  @override
+  String get repeatAyah => _r('repeatAyah', _b.repeatAyah);
+  @override
+  String get repeatForever => _r('repeatForever', _b.repeatForever);
+  @override
+  String repeatTimes(int n) => _b.repeatTimes(n);
+  @override
+  String get recitationWaiting => _r('recitationWaiting', _b.recitationWaiting);
+  @override
+  String get tafsir => _r('tafsir', _b.tafsir);
+  @override
+  String get followRecitation => _r('followRecitation', _b.followRecitation);
+  @override
+  String appVersion(String version, String build) => _rp('appVersion', {'version': version, 'build': build}, () => _b.appVersion(version, build));
+  @override
+  String get notifications => _r('notifications', _b.notifications);
+  @override
+  String get notificationsEmpty => _r('notificationsEmpty', _b.notificationsEmpty);
+  @override
+  String get notificationsKeepNote => _r('notificationsKeepNote', _b.notificationsKeepNote);
+  @override
+  String get timeJustNow => _r('timeJustNow', _b.timeJustNow);
+  @override
+  String timeMinutesAgo(int n) => _rp('timeMinutesAgo', {'n': n}, () => _b.timeMinutesAgo(n));
+  @override
+  String timeHoursAgo(int n) => _rp('timeHoursAgo', {'n': n}, () => _b.timeHoursAgo(n));
+  @override
+  String timeDaysAgo(int n) => _rp('timeDaysAgo', {'n': n}, () => _b.timeDaysAgo(n));
+  @override
+  String get pickYourWard => _r('pickYourWard', _b.pickYourWard);
+  @override
+  String get pickWardFirst => _r('pickWardFirst', _b.pickWardFirst);
+  @override
+  String get adminStartLabel => _r('adminStartLabel', _b.adminStartLabel);
+  @override
+  String get adminStartHint => _r('adminStartHint', _b.adminStartHint);
+  @override
+  String get guideTitle => _r('guideTitle', _b.guideTitle);
+  @override
+  String get guideSubtitle => _r('guideSubtitle', _b.guideSubtitle);
+  @override
+  String get guideIntro => _r('guideIntro', _b.guideIntro);
+  @override
+  String get guideCardTitle => _r('guideCardTitle', _b.guideCardTitle);
+  @override
+  String get guideCardBody => _r('guideCardBody', _b.guideCardBody);
+  @override
+  String get editName => _r('editName', _b.editName);
+  @override
+  String get yourNameHint => _r('yourNameHint', _b.yourNameHint);
+  @override
+  String get nameUpdated => _r('nameUpdated', _b.nameUpdated);
+  @override
+  String get tourNext => _r('tourNext', _b.tourNext);
+  @override
+  String get tourSkip => _r('tourSkip', _b.tourSkip);
+  @override
+  String get tourDone => _r('tourDone', _b.tourDone);
+  @override
+  String tourStepOf(int n, int total) => _rp('tourStepOf', {'n': n, 'total': total}, () => _b.tourStepOf(n, total));
+  @override
+  String get replayTours => _r('replayTours', _b.replayTours);
+  @override
+  String get replayToursHint => _r('replayToursHint', _b.replayToursHint);
+  @override
+  String get replayToursDone => _r('replayToursDone', _b.replayToursDone);
+  @override
+  String get autoRead => _r('autoRead', _b.autoRead);
+  @override
+  String get autoReadFromHere => _r('autoReadFromHere', _b.autoReadFromHere);
+  @override
+  String get speed => _r('speed', _b.speed);
+  @override
+  String get stopAutoRead => _r('stopAutoRead', _b.stopAutoRead);
+  @override
+  String get autoReadWaiting => _r('autoReadWaiting', _b.autoReadWaiting);
+  @override
+  String get autoModeAyah => _r('autoModeAyah', _b.autoModeAyah);
+  @override
+  String get autoModeWord => _r('autoModeWord', _b.autoModeWord);
+  @override
+  String get autoModeManual => _r('autoModeManual', _b.autoModeManual);
+  @override
+  String get autoModeNone => _r('autoModeNone', _b.autoModeNone);
+  @override
+  String get highlightColor => _r('highlightColor', _b.highlightColor);
+  @override
+  String get colorGold => _r('colorGold', _b.colorGold);
+  @override
+  String get colorYellow => _r('colorYellow', _b.colorYellow);
+  @override
+  String get colorGreen => _r('colorGreen', _b.colorGreen);
+  @override
+  String get colorBlue => _r('colorBlue', _b.colorBlue);
+  @override
+  String get colorPink => _r('colorPink', _b.colorPink);
+  @override
+  String get chooseFont => _r('chooseFont', _b.chooseFont);
+  @override
+  String get writeYourOwn => _r('writeYourOwn', _b.writeYourOwn);
+  @override
+  String get messageHint => _r('messageHint', _b.messageHint);
+  @override
+  String get send => _r('send', _b.send);
+  @override
+  String get sendReminder => _r('sendReminder', _b.sendReminder);
+  @override
+  String messageSent(int n) => _rp('messageSent', {'n': n}, () => _b.messageSent(n));
+  @override
+  String get remindLate => _r('remindLate', _b.remindLate);
+  @override
+  String remindLateTo(int n) => _rp('remindLateTo', {'n': n}, () => _b.remindLateTo(n));
+  @override
+  String get presetTimeShort => _r('presetTimeShort', _b.presetTimeShort);
+  @override
+  String presetTimeShortBody(String left) => _rp('presetTimeShortBody', {'left': left}, () => _b.presetTimeShortBody(left));
+  @override
+  String get littleTime => _r('littleTime', _b.littleTime);
+  @override
+  String get presetEncourage => _r('presetEncourage', _b.presetEncourage);
+  @override
+  String get presetEncourageBody => _r('presetEncourageBody', _b.presetEncourageBody);
+  @override
+  String get contactManagers => _r('contactManagers', _b.contactManagers);
+  @override
+  String messageTo(String name) => _rp('messageTo', {'name': name}, () => _b.messageTo(name));
+  @override
+  String get sendMessage => _r('sendMessage', _b.sendMessage);
+  @override
+  String get reply => _r('reply', _b.reply);
+  @override
+  String replyTo(String name) => _rp('replyTo', {'name': name}, () => _b.replyTo(name));
+  @override
+  String get statusLateDone => _r('statusLateDone', _b.statusLateDone);
+  @override
+  String get formerMember => _r('formerMember', _b.formerMember);
+  @override
+  String pastLeftovers(int n) => _rp('pastLeftovers', {'n': n}, () => _b.pastLeftovers(n));
+  @override
+  String get myExtraPortions => _r('myExtraPortions', _b.myExtraPortions);
+  @override
+  String get availablePortions => _r('availablePortions', _b.availablePortions);
+  @override
+  String get inProgressPortions => _r('inProgressPortions', _b.inProgressPortions);
+  @override
+  String donePortionsN(int n) => _rp('donePortionsN', {'n': n}, () => _b.donePortionsN(n));
+  @override
+  String get donePortionsTitle => _r('donePortionsTitle', _b.donePortionsTitle);
+  @override
+  String get khatmaClosedNoUndo => _r('khatmaClosedNoUndo', _b.khatmaClosedNoUndo);
+  @override
+  String get sortPoints => _r('sortPoints', _b.sortPoints);
+  @override
+  String get sortOldest => _r('sortOldest', _b.sortOldest);
+  @override
+  String get sortNewest => _r('sortNewest', _b.sortNewest);
+  @override
+  String get sortWard => _r('sortWard', _b.sortWard);
+  @override
+  String get sortStatus => _r('sortStatus', _b.sortStatus);
+  @override
+  String get noName => _r('noName', _b.noName);
+  @override
+  String get editMemberName => _r('editMemberName', _b.editMemberName);
+  @override
+  String get memberNameHint => _r('memberNameHint', _b.memberNameHint);
+  @override
+  String get nameCardTitle => _r('nameCardTitle', _b.nameCardTitle);
+  @override
+  String get nameCardBody => _r('nameCardBody', _b.nameCardBody);
+  @override
+  String get nameCardButton => _r('nameCardButton', _b.nameCardButton);
+  @override
+  String get updateRequiredTitle => _r('updateRequiredTitle', _b.updateRequiredTitle);
+  @override
+  String get updateRequiredBody => _r('updateRequiredBody', _b.updateRequiredBody);
+  @override
+  String get updateNow => _r('updateNow', _b.updateNow);
+  @override
+  String get updateAvailableTitle => _r('updateAvailableTitle', _b.updateAvailableTitle);
+  @override
+  String updateAvailableBody(String version) => _rp('updateAvailableBody', {'version': version}, () => _b.updateAvailableBody(version));
+  @override
+  String get tasbeeh => _r('tasbeeh', _b.tasbeeh);
+  @override
+  String get tasbeehAdd => _r('tasbeehAdd', _b.tasbeehAdd);
+  @override
+  String get tasbeehText => _r('tasbeehText', _b.tasbeehText);
+  @override
+  String get tasbeehTarget => _r('tasbeehTarget', _b.tasbeehTarget);
+  @override
+  String get tasbeehRemove => _r('tasbeehRemove', _b.tasbeehRemove);
+  @override
+  String get tasbeehDelete => _r('tasbeehDelete', _b.tasbeehDelete);
+  @override
+  String tasbeehRounds(int n) => _rp('tasbeehRounds', {'n': n}, () => _b.tasbeehRounds(n));
+  @override
+  String tasbeehToday(int n) => _rp('tasbeehToday', {'n': n}, () => _b.tasbeehToday(n));
+  @override
+  String get tapAnywhereToCount => _r('tapAnywhereToCount', _b.tapAnywhereToCount);
+  @override
+  String get today => _r('today', _b.today);
+  @override
+  String get readingTimeTitle => _r('readingTimeTitle', _b.readingTimeTitle);
+  @override
+  String get last7Days => _r('last7Days', _b.last7Days);
+  @override
+  String get dailyAverage => _r('dailyAverage', _b.dailyAverage);
+  @override
+  String hoursMinutesShort(int h, int m) => _rp('hoursMinutesShort', {'h': h, 'm': m}, () => _b.hoursMinutesShort(h, m));
+  @override
+  String get readingTimeNote => _r('readingTimeNote', _b.readingTimeNote);
+  @override
+  String get zakatTitle => _r('zakatTitle', _b.zakatTitle);
+  @override
+  String get zakatSubtitle => _r('zakatSubtitle', _b.zakatSubtitle);
+  @override
+  String get zakatDue => _r('zakatDue', _b.zakatDue);
+  @override
+  String zakatReached(String total, String nisab) => _rp('zakatReached', {'total': total, 'nisab': nisab}, () => _b.zakatReached(total, nisab));
+  @override
+  String zakatNotReached(String total, String nisab) => _rp('zakatNotReached', {'total': total, 'nisab': nisab}, () => _b.zakatNotReached(total, nisab));
+  @override
+  String get egp => _r('egp', _b.egp);
+  @override
+  String get zakatNisabGold => _r('zakatNisabGold', _b.zakatNisabGold);
+  @override
+  String get zakatNisabSilver => _r('zakatNisabSilver', _b.zakatNisabSilver);
+  @override
+  String get zakatPrices => _r('zakatPrices', _b.zakatPrices);
+  @override
+  String get zakatGoldPrice => _r('zakatGoldPrice', _b.zakatGoldPrice);
+  @override
+  String get zakatSilverPrice => _r('zakatSilverPrice', _b.zakatSilverPrice);
+  @override
+  String get zakatManualPrice => _r('zakatManualPrice', _b.zakatManualPrice);
+  @override
+  String get zakatUseOnlinePrice => _r('zakatUseOnlinePrice', _b.zakatUseOnlinePrice);
+  @override
+  String zakatPricesNote(String date) => _rp('zakatPricesNote', {'date': date}, () => _b.zakatPricesNote(date));
+  @override
+  String get zakatPricesFailed => _r('zakatPricesFailed', _b.zakatPricesFailed);
+  @override
+  String get refresh => _r('refresh', _b.refresh);
+  @override
+  String get zakatMoney => _r('zakatMoney', _b.zakatMoney);
+  @override
+  String get zakatCash => _r('zakatCash', _b.zakatCash);
+  @override
+  String get zakatBank => _r('zakatBank', _b.zakatBank);
+  @override
+  String get zakatDeposits => _r('zakatDeposits', _b.zakatDeposits);
+  @override
+  String get zakatGoldSilver => _r('zakatGoldSilver', _b.zakatGoldSilver);
+  @override
+  String zakatGold(int k) => _rp('zakatGold', {'k': k}, () => _b.zakatGold(k));
+  @override
+  String get zakatSilver => _r('zakatSilver', _b.zakatSilver);
+  @override
+  String get gramShort => _r('gramShort', _b.gramShort);
+  @override
+  String get zakatIncludeJewelry => _r('zakatIncludeJewelry', _b.zakatIncludeJewelry);
+  @override
+  String get zakatJewelryNote => _r('zakatJewelryNote', _b.zakatJewelryNote);
+  @override
+  String get zakatJewelry => _r('zakatJewelry', _b.zakatJewelry);
+  @override
+  String get zakatInvestments => _r('zakatInvestments', _b.zakatInvestments);
+  @override
+  String get zakatStocks => _r('zakatStocks', _b.zakatStocks);
+  @override
+  String get zakatStocksHint => _r('zakatStocksHint', _b.zakatStocksHint);
+  @override
+  String get zakatBusiness => _r('zakatBusiness', _b.zakatBusiness);
+  @override
+  String get zakatBusinessNote => _r('zakatBusinessNote', _b.zakatBusinessNote);
+  @override
+  String get zakatInventory => _r('zakatInventory', _b.zakatInventory);
+  @override
+  String get zakatInventoryHint => _r('zakatInventoryHint', _b.zakatInventoryHint);
+  @override
+  String get zakatBusinessCash => _r('zakatBusinessCash', _b.zakatBusinessCash);
+  @override
+  String get zakatReceivables => _r('zakatReceivables', _b.zakatReceivables);
+  @override
+  String get zakatReceivablesHint => _r('zakatReceivablesHint', _b.zakatReceivablesHint);
+  @override
+  String get zakatDebts => _r('zakatDebts', _b.zakatDebts);
+  @override
+  String get zakatDebtsDue => _r('zakatDebtsDue', _b.zakatDebtsDue);
+  @override
+  String get zakatDebtsHint => _r('zakatDebtsHint', _b.zakatDebtsHint);
+  @override
+  String get zakatHawl => _r('zakatHawl', _b.zakatHawl);
+  @override
+  String get zakatHawlNote => _r('zakatHawlNote', _b.zakatHawlNote);
+  @override
+  String get zakatPickHawl => _r('zakatPickHawl', _b.zakatPickHawl);
+  @override
+  String zakatHawlStart(String date) => _rp('zakatHawlStart', {'date': date}, () => _b.zakatHawlStart(date));
+  @override
+  String zakatHawlNext(String date, String hijri) => _rp('zakatHawlNext', {'date': date, 'hijri': hijri}, () => _b.zakatHawlNext(date, hijri));
+  @override
+  String zakatDaysLeft(int n) => _rp('zakatDaysLeft', {'n': n}, () => _b.zakatDaysLeft(n));
+  @override
+  String get zakatHawlIsToday => _r('zakatHawlIsToday', _b.zakatHawlIsToday);
+  @override
+  String get zakatHawlReminder => _r('zakatHawlReminder', _b.zakatHawlReminder);
+  @override
+  String get zakatClearHawl => _r('zakatClearHawl', _b.zakatClearHawl);
+  @override
+  String get zakatHawlSoonTitle => _r('zakatHawlSoonTitle', _b.zakatHawlSoonTitle);
+  @override
+  String get zakatHawlSoonBody => _r('zakatHawlSoonBody', _b.zakatHawlSoonBody);
+  @override
+  String get zakatHawlTodayTitle => _r('zakatHawlTodayTitle', _b.zakatHawlTodayTitle);
+  @override
+  String get zakatHawlTodayBody => _r('zakatHawlTodayBody', _b.zakatHawlTodayBody);
+  @override
+  String get zakatDisclaimer => _r('zakatDisclaimer', _b.zakatDisclaimer);
+  @override
+  String get pageStyleTajweed => _r('pageStyleTajweed', _b.pageStyleTajweed);
+  @override
+  String get tajweedColors => _r('tajweedColors', _b.tajweedColors);
+  @override
+  String get tjMaddLazim => _r('tjMaddLazim', _b.tjMaddLazim);
+  @override
+  String get tjMaddWajib => _r('tjMaddWajib', _b.tjMaddWajib);
+  @override
+  String get tjMaddJaiz => _r('tjMaddJaiz', _b.tjMaddJaiz);
+  @override
+  String get tjMaddTabii => _r('tjMaddTabii', _b.tjMaddTabii);
+  @override
+  String get tjGhunnah => _r('tjGhunnah', _b.tjGhunnah);
+  @override
+  String get tjQalqalah => _r('tjQalqalah', _b.tjQalqalah);
+  @override
+  String get tjTafkhim => _r('tjTafkhim', _b.tjTafkhim);
+  @override
+  String get tjSilent => _r('tjSilent', _b.tjSilent);
+  @override
+  String get tajweedCredit => _r('tajweedCredit', _b.tajweedCredit);
+  @override
+  String get textTajweed => _r('textTajweed', _b.textTajweed);
+  @override
+  String get textTajweedNote => _r('textTajweedNote', _b.textTajweedNote);
+  @override
+  String get textTajweedCredit => _r('textTajweedCredit', _b.textTajweedCredit);
+  @override
+  String get shareReport => _r('shareReport', _b.shareReport);
+  @override
+  String get reportTitle => _r('reportTitle', _b.reportTitle);
+  @override
+  String get reportBody => _r('reportBody', _b.reportBody);
+  @override
+  String get reportWithNames => _r('reportWithNames', _b.reportWithNames);
+  @override
+  String get reportWithNamesOn => _r('reportWithNamesOn', _b.reportWithNamesOn);
+  @override
+  String get reportWithNamesOff => _r('reportWithNamesOff', _b.reportWithNamesOff);
+  @override
+  String get reportAsImage => _r('reportAsImage', _b.reportAsImage);
+  @override
+  String get reportAsPdf => _r('reportAsPdf', _b.reportAsPdf);
+  @override
+  String reportShareText(String name) => _rp('reportShareText', {'name': name}, () => _b.reportShareText(name));
+  @override
+  String reportMemberN(int n) => _rp('reportMemberN', {'n': n}, () => _b.reportMemberN(n));
+  @override
+  String get reportNotStarted => _r('reportNotStarted', _b.reportNotStarted);
+  @override
+  String reportCycleLine(int n, String from, String to) => _rp('reportCycleLine', {'n': n, 'from': from, 'to': to}, () => _b.reportCycleLine(n, from, to));
+  @override
+  String get reportRead => _r('reportRead', _b.reportRead);
+  @override
+  String get reportDaysLeft => _r('reportDaysLeft', _b.reportDaysLeft);
+  @override
+  String get reportMap => _r('reportMap', _b.reportMap);
+  @override
+  String reportMembers(int n) => _rp('reportMembers', {'n': n}, () => _b.reportMembers(n));
+  @override
+  String get reportColName => _r('reportColName', _b.reportColName);
+  @override
+  String get reportColWard => _r('reportColWard', _b.reportColWard);
+  @override
+  String get reportColStatus => _r('reportColStatus', _b.reportColStatus);
+  @override
+  String get reportColRead => _r('reportColRead', _b.reportColRead);
+  @override
+  String reportOpenPortions(int n) => _rp('reportOpenPortions', {'n': n}, () => _b.reportOpenPortions(n));
+  @override
+  String get reportOpenHint => _r('reportOpenHint', _b.reportOpenHint);
+  @override
+  String get reportFooter => _r('reportFooter', _b.reportFooter);
+  @override
+  String get messages => _r('messages', _b.messages);
+  @override
+  String get messagesEmpty => _r('messagesEmpty', _b.messagesEmpty);
+  @override
+  String chatManagersOf(String group) => _rp('chatManagersOf', {'group': group}, () => _b.chatManagersOf(group));
+  @override
+  String chatYouPrefix(String text) => _rp('chatYouPrefix', {'text': text}, () => _b.chatYouPrefix(text));
+  @override
+  String get chatHint => _r('chatHint', _b.chatHint);
+  @override
+  String get chatHintManagers => _r('chatHintManagers', _b.chatHintManagers);
+  @override
+  String get chatReminderTag => _r('chatReminderTag', _b.chatReminderTag);
+  @override
+  String get tasbeehSub => _r('tasbeehSub', _b.tasbeehSub);
+  @override
+  String hisnChapters(int n) => _rp('hisnChapters', {'n': n}, () => _b.hisnChapters(n));
+  @override
+  String get ruqyah => _r('ruqyah', _b.ruqyah);
+  @override
+  String get ruqyahSub => _r('ruqyahSub', _b.ruqyahSub);
+  @override
+  String get ruqyahNote => _r('ruqyahNote', _b.ruqyahNote);
+  @override
+  String get ruqyahTahseenTip => _r('ruqyahTahseenTip', _b.ruqyahTahseenTip);
+  @override
+  String get adhkarDaily => _r('adhkarDaily', _b.adhkarDaily);
+  @override
+  String get adhkarDuas => _r('adhkarDuas', _b.adhkarDuas);
+  @override
+  String adhkarOf(String name) => _rp('adhkarOf', {'name': name}, () => _b.adhkarOf(name));
+  @override
+  String adhkarCount(int n) => _rp('adhkarCount', {'n': n}, () => _b.adhkarCount(n));
+  @override
+  String adhkarCountRead(int n, int read) => _rp('adhkarCountRead', {'n': n, 'read': read}, () => _b.adhkarCountRead(n, read));
+  @override
+  String get adhkarNow => _r('adhkarNow', _b.adhkarNow);
+  @override
+  String get tasbeehTexts => _r('tasbeehTexts', _b.tasbeehTexts);
+  @override
+  String get notificationSettings => _r('notificationSettings', _b.notificationSettings);
+  @override
+  String get notificationSettingsSub => _r('notificationSettingsSub', _b.notificationSettingsSub);
+  @override
+  String get notifPrayer => _r('notifPrayer', _b.notifPrayer);
+  @override
+  String get notifPrayerNeedsLocation => _r('notifPrayerNeedsLocation', _b.notifPrayerNeedsLocation);
+  @override
+  String get notifBeforePrayer => _r('notifBeforePrayer', _b.notifBeforePrayer);
+  @override
+  String get notifBeforeNone => _r('notifBeforeNone', _b.notifBeforeNone);
+  @override
+  String notifBeforeMinutes(int m) => _rp('notifBeforeMinutes', {'m': m}, () => _b.notifBeforeMinutes(m));
+  @override
+  String get notifAdhkar => _r('notifAdhkar', _b.notifAdhkar);
+  @override
+  String get notifAdhkarMorning => _r('notifAdhkarMorning', _b.notifAdhkarMorning);
+  @override
+  String get notifAdhkarEvening => _r('notifAdhkarEvening', _b.notifAdhkarEvening);
+  @override
+  String get notifAdhkarSleep => _r('notifAdhkarSleep', _b.notifAdhkarSleep);
+  @override
+  String get notifWard => _r('notifWard', _b.notifWard);
+  @override
+  String get notifWardDaily => _r('notifWardDaily', _b.notifWardDaily);
+  @override
+  String get notifWardHint => _r('notifWardHint', _b.notifWardHint);
+  @override
+  String get notifFriday => _r('notifFriday', _b.notifFriday);
+  @override
+  String get notifKahf => _r('notifKahf', _b.notifKahf);
+  @override
+  String get notifSalawat => _r('notifSalawat', _b.notifSalawat);
+  @override
+  String get notifGroups => _r('notifGroups', _b.notifGroups);
+  @override
+  String get notifGroupsSwitch => _r('notifGroupsSwitch', _b.notifGroupsSwitch);
+  @override
+  String get notifGroupsHint => _r('notifGroupsHint', _b.notifGroupsHint);
+  @override
+  String get notifLocalNote => _r('notifLocalNote', _b.notifLocalNote);
+  @override
+  String reminderAt(String time) => _rp('reminderAt', {'time': time}, () => _b.reminderAt(time));
+  @override
+  String get widgetNextPrayer => _r('widgetNextPrayer', _b.widgetNextPrayer);
+  @override
+  String get widgetSetLocation => _r('widgetSetLocation', _b.widgetSetLocation);
+  @override
+  String get widgetNoWard => _r('widgetNoWard', _b.widgetNoWard);
+  @override
+  String get widgetWardDone => _r('widgetWardDone', _b.widgetWardDone);
+  @override
+  String widgetDaysLeft(String n) => _rp('widgetDaysLeft', {'n': n}, () => _b.widgetDaysLeft(n));
+  @override
+  String widgetHoursLeft(String n) => _rp('widgetHoursLeft', {'n': n}, () => _b.widgetHoursLeft(n));
+  @override
+  String get widgetDhikrTitle => _r('widgetDhikrTitle', _b.widgetDhikrTitle);
+  @override
+  String get pastLeftoversTitle => _r('pastLeftoversTitle', _b.pastLeftoversTitle);
+  @override
+  String get pastLeftoversBody => _r('pastLeftoversBody', _b.pastLeftoversBody);
+  @override
+  String cyclePortionsHeader(int n, int count) => _rp('cyclePortionsHeader', {'n': n, 'count': count}, () => _b.cyclePortionsHeader(n, count));
+  @override
+  String get closeCycleLeftovers => _r('closeCycleLeftovers', _b.closeCycleLeftovers);
+  @override
+  String closeCycleConfirm(int n) => _rp('closeCycleConfirm', {'n': n}, () => _b.closeCycleConfirm(n));
+  @override
+  String cycleRange(String from, String to) => _rp('cycleRange', {'from': from, 'to': to}, () => _b.cycleRange(from, to));
+  @override
+  String get currentCycleTag => _r('currentCycleTag', _b.currentCycleTag);
+  @override
+  String get olderCycle => _r('olderCycle', _b.olderCycle);
+  @override
+  String get newerCycle => _r('newerCycle', _b.newerCycle);
+  @override
+  String mapCycleTitle(int n) => _rp('mapCycleTitle', {'n': n}, () => _b.mapCycleTitle(n));
+  @override
+  String get lateWarningNote => _r('lateWarningNote', _b.lateWarningNote);
+  @override
+  String get takeThis => _r('takeThis', _b.takeThis);
+  @override
+  String get noneTookIt => _r('noneTookIt', _b.noneTookIt);
+  @override
+  String formerName(String name) => _rp('formerName', {'name': name}, () => _b.formerName(name));
+  @override
+  String get personalWard => _r('personalWard', _b.personalWard);
+  @override
+  String get personalWardSub => _r('personalWardSub', _b.personalWardSub);
+  @override
+  String get personalToday => _r('personalToday', _b.personalToday);
+  @override
+  String get personalEmpty => _r('personalEmpty', _b.personalEmpty);
+  @override
+  String get personalAdd => _r('personalAdd', _b.personalAdd);
+  @override
+  String get personalAddTitle => _r('personalAddTitle', _b.personalAddTitle);
+  @override
+  String get personalTypeAdhkar => _r('personalTypeAdhkar', _b.personalTypeAdhkar);
+  @override
+  String get personalTypeSurah => _r('personalTypeSurah', _b.personalTypeSurah);
+  @override
+  String get personalRepeat => _r('personalRepeat', _b.personalRepeat);
+  @override
+  String get personalEveryDay => _r('personalEveryDay', _b.personalEveryDay);
+  @override
+  String get personalFridayOnly => _r('personalFridayOnly', _b.personalFridayOnly);
+  @override
+  String get personalCustomDays => _r('personalCustomDays', _b.personalCustomDays);
+  @override
+  String get personalPickDays => _r('personalPickDays', _b.personalPickDays);
+  @override
+  String get personalFreeMushaf => _r('personalFreeMushaf', _b.personalFreeMushaf);
+  @override
+  String get personalFreeSub => _r('personalFreeSub', _b.personalFreeSub);
+  @override
+  String get personalContinue => _r('personalContinue', _b.personalContinue);
+  @override
+  String get personalPickSurah => _r('personalPickSurah', _b.personalPickSurah);
+  @override
+  String get personalSearchSurah => _r('personalSearchSurah', _b.personalSearchSurah);
+  @override
+  String get personalRead => _r('personalRead', _b.personalRead);
+  @override
+  String get personalOpen => _r('personalOpen', _b.personalOpen);
+  @override
+  String get personalAutoDone => _r('personalAutoDone', _b.personalAutoDone);
+  @override
+  String get personalRemove => _r('personalRemove', _b.personalRemove);
+  @override
+  String get personalOffToday => _r('personalOffToday', _b.personalOffToday);
+  @override
+  String get personalAlready => _r('personalAlready', _b.personalAlready);
+  @override
+  String get personalNoneToday => _r('personalNoneToday', _b.personalNoneToday);
+  @override
+  String personalDoneToast(String names) => _rp('personalDoneToast', {'names': names}, () => _b.personalDoneToast(names));
+  @override
+  String personalProgress(int done, int total) => _rp('personalProgress', {'done': done, 'total': total}, () => _b.personalProgress(done, total));
+  @override
+  String personalLeft(String names) => _rp('personalLeft', {'names': names}, () => _b.personalLeft(names));
+  @override
+  String personalSurahTitle(String name) => _rp('personalSurahTitle', {'name': name}, () => _b.personalSurahTitle(name));
+  @override
+  String get personalPrevJuz => _r('personalPrevJuz', _b.personalPrevJuz);
+  @override
+  String get personalNextJuz => _r('personalNextJuz', _b.personalNextJuz);
+  @override
+  String get personalContinueShort => _r('personalContinueShort', _b.personalContinueShort);
+  @override
+  String personalAddN(int n) => _rp('personalAddN', {'n': n}, () => _b.personalAddN(n));
+  @override
+  String get personalGoTo => _r('personalGoTo', _b.personalGoTo);
+  @override
+  String get personalJuz => _r('personalJuz', _b.personalJuz);
+  @override
+  String get personalAyah => _r('personalAyah', _b.personalAyah);
+  @override
+  String get personalAyahNumber => _r('personalAyahNumber', _b.personalAyahNumber);
+  @override
+  String get personalChange => _r('personalChange', _b.personalChange);
+  @override
+  String personalAyahRange(int n) => _rp('personalAyahRange', {'n': n}, () => _b.personalAyahRange(n));
+  @override
+  String pageLabel(String n) => _rp('pageLabel', {'n': n}, () => _b.pageLabel(n));
+  @override
+  String pageRangeLabel(String a, String b) => _rp('pageRangeLabel', {'a': a, 'b': b}, () => _b.pageRangeLabel(a, b));
+  @override
+  String get personalReport => _r('personalReport', _b.personalReport);
+  @override
+  String get reportLastWeek => _r('reportLastWeek', _b.reportLastWeek);
+  @override
+  String get reportLast10 => _r('reportLast10', _b.reportLast10);
+  @override
+  String get reportLast30 => _r('reportLast30', _b.reportLast30);
+  @override
+  String get reportThisMonth => _r('reportThisMonth', _b.reportThisMonth);
+  @override
+  String get reportLastMonth => _r('reportLastMonth', _b.reportLastMonth);
+  @override
+  String get reportCustom => _r('reportCustom', _b.reportCustom);
+  @override
+  String get reportEmpty => _r('reportEmpty', _b.reportEmpty);
+  @override
+  String get reportCompletion => _r('reportCompletion', _b.reportCompletion);
+  @override
+  String get reportFullDays => _r('reportFullDays', _b.reportFullDays);
+  @override
+  String get reportStreak => _r('reportStreak', _b.reportStreak);
+  @override
+  String get reportBestStreak => _r('reportBestStreak', _b.reportBestStreak);
+  @override
+  String get reportPerItem => _r('reportPerItem', _b.reportPerItem);
+  @override
+  String get notifPersonal => _r('notifPersonal', _b.notifPersonal);
+  @override
+  String get notifPersonalHint => _r('notifPersonalHint', _b.notifPersonalHint);
+  @override
+  String personalItemTime(String name) => _rp('personalItemTime', {'name': name}, () => _b.personalItemTime(name));
+  @override
+  String get personalRemind => _r('personalRemind', _b.personalRemind);
+  @override
+  String get personalRemindOff => _r('personalRemindOff', _b.personalRemindOff);
+  @override
+  String personalRemindAt(String time) => _rp('personalRemindAt', {'time': time}, () => _b.personalRemindAt(time));
+  @override
+  String get personalRemindToggle => _r('personalRemindToggle', _b.personalRemindToggle);
+  @override
+  String pageSide(String side) => _b.pageSide(side);
+  @override
+  String get personalFinishSurah => _r('personalFinishSurah', _b.personalFinishSurah);
+  @override
+  String get personalSurahDone => _r('personalSurahDone', _b.personalSurahDone);
+  @override
+  String get finishAll => _r('finishAll', _b.finishAll);
+  @override
+  String get finishAllTitle => _r('finishAllTitle', _b.finishAllTitle);
+  @override
+  String finishAllBody(int n) => _rp('finishAllBody', {'n': n}, () => _b.finishAllBody(n));
+  @override
+  String get personalTypeKhatma => _r('personalTypeKhatma', _b.personalTypeKhatma);
+  @override
+  String get khatmaDuration => _r('khatmaDuration', _b.khatmaDuration);
+  @override
+  String khatmaDaysChip(int n) => _rp('khatmaDaysChip', {'n': n}, () => _b.khatmaDaysChip(n));
+  @override
+  String get khatmaOtherDays => _r('khatmaOtherDays', _b.khatmaOtherDays);
+  @override
+  String get khatmaOr => _r('khatmaOr', _b.khatmaOr);
+  @override
+  String get khatmaPerDayTitle => _r('khatmaPerDayTitle', _b.khatmaPerDayTitle);
+  @override
+  String get khatmaQuarter => _r('khatmaQuarter', _b.khatmaQuarter);
+  @override
+  String get khatmaHizb => _r('khatmaHizb', _b.khatmaHizb);
+  @override
+  String get khatmaJuz => _r('khatmaJuz', _b.khatmaJuz);
+  @override
+  String get khatmaTwoJuz => _r('khatmaTwoJuz', _b.khatmaTwoJuz);
+  @override
+  String khatmaQuarters(int n) => _rp('khatmaQuarters', {'n': n}, () => _b.khatmaQuarters(n));
+  @override
+  String get khatmaStartFrom => _r('khatmaStartFrom', _b.khatmaStartFrom);
+  @override
+  String get khatmaMissed => _r('khatmaMissed', _b.khatmaMissed);
+  @override
+  String get khatmaWait => _r('khatmaWait', _b.khatmaWait);
+  @override
+  String get khatmaStrict => _r('khatmaStrict', _b.khatmaStrict);
+  @override
+  String khatmaPreview(String amount, String date) => _rp('khatmaPreview', {'amount': amount, 'date': date}, () => _b.khatmaPreview(amount, date));
+  @override
+  String get khatmaPreviewWait => _r('khatmaPreviewWait', _b.khatmaPreviewWait);
+  @override
+  String get khatmaPreviewStrict => _r('khatmaPreviewStrict', _b.khatmaPreviewStrict);
+  @override
+  String get khatmaAdd => _r('khatmaAdd', _b.khatmaAdd);
+  @override
+  String get khatmaExists => _r('khatmaExists', _b.khatmaExists);
+  @override
+  String personalKhatmaTitle(String range) => _rp('personalKhatmaTitle', {'range': range}, () => _b.personalKhatmaTitle(range));
+  @override
+  String get personalKhatmaToday => _r('personalKhatmaToday', _b.personalKhatmaToday);
+  @override
+  String khatmaRangeSub(String from, String to) => _rp('khatmaRangeSub', {'from': from, 'to': to}, () => _b.khatmaRangeSub(from, to));
+  @override
+  String khatmaProgressLine(int pct, int n) => _rp('khatmaProgressLine', {'pct': pct, 'n': n}, () => _b.khatmaProgressLine(pct, n));
+  @override
+  String khatmaEta(String date) => _rp('khatmaEta', {'date': date}, () => _b.khatmaEta(date));
+  @override
+  String get khatmaReadNext => _r('khatmaReadNext', _b.khatmaReadNext);
+  @override
+  String get personalFinishKhatma => _r('personalFinishKhatma', _b.personalFinishKhatma);
+  @override
+  String get personalKhatmaDone => _r('personalKhatmaDone', _b.personalKhatmaDone);
+  @override
+  String get khatmaFinishedTitle => _r('khatmaFinishedTitle', _b.khatmaFinishedTitle);
+  @override
+  String khatmaFinishedBody(int n) => _rp('khatmaFinishedBody', {'n': n}, () => _b.khatmaFinishedBody(n));
+  @override
+  String get khatmaRestart => _r('khatmaRestart', _b.khatmaRestart);
+  @override
+  String get khatmaChange => _r('khatmaChange', _b.khatmaChange);
+  @override
+  String get khatmaLater => _r('khatmaLater', _b.khatmaLater);
+  @override
+  String get khatmaDoneTile => _r('khatmaDoneTile', _b.khatmaDoneTile);
+  @override
+  String get personalReorder => _r('personalReorder', _b.personalReorder);
+  @override
+  String get personalReorderDone => _r('personalReorderDone', _b.personalReorderDone);
+  @override
+  String get personalReorderTitle => _r('personalReorderTitle', _b.personalReorderTitle);
+  @override
+  String get personalTick => _r('personalTick', _b.personalTick);
+  @override
+  String get personalUntick => _r('personalUntick', _b.personalUntick);
+  @override
+  String get personalDelete => _r('personalDelete', _b.personalDelete);
+  @override
+  String get personalDeleted => _r('personalDeleted', _b.personalDeleted);
+  @override
+  String reminderTooSoon(String time) => _rp('reminderTooSoon', {'time': time}, () => _b.reminderTooSoon(time));
+  @override
+  String get reminderTooSoonNoTime => _r('reminderTooSoonNoTime', _b.reminderTooSoonNoTime);
+  @override
+  String get tooManyMessages => _r('tooManyMessages', _b.tooManyMessages);
+  @override
+  String get tooManyGroups => _r('tooManyGroups', _b.tooManyGroups);
+  @override
+  String get inviteUsedUp => _r('inviteUsedUp', _b.inviteUsedUp);
+  @override
+  String get legendVolunteered => _r('legendVolunteered', _b.legendVolunteered);
+  @override
+  String volunteeredBy(String name) => _rp('volunteeredBy', {'name': name}, () => _b.volunteeredBy(name));
+  @override
+  String get cycleReport => _r('cycleReport', _b.cycleReport);
+  @override
+  String get groupSummaryMenu => _r('groupSummaryMenu', _b.groupSummaryMenu);
+  @override
+  String get sumTitle => _r('sumTitle', _b.sumTitle);
+  @override
+  String get sumBody => _r('sumBody', _b.sumBody);
+  @override
+  String get sumPeriod => _r('sumPeriod', _b.sumPeriod);
+  @override
+  String get sumLast30 => _r('sumLast30', _b.sumLast30);
+  @override
+  String get sumLast90 => _r('sumLast90', _b.sumLast90);
+  @override
+  String get sumAll => _r('sumAll', _b.sumAll);
+  @override
+  String get sumShowLate => _r('sumShowLate', _b.sumShowLate);
+  @override
+  String get sumShowLateOn => _r('sumShowLateOn', _b.sumShowLateOn);
+  @override
+  String get sumShowLateOff => _r('sumShowLateOff', _b.sumShowLateOff);
+  @override
+  String sumShareText(String name) => _rp('sumShareText', {'name': name}, () => _b.sumShareText(name));
+  @override
+  String sumPeriodLine(String from, String to) => _rp('sumPeriodLine', {'from': from, 'to': to}, () => _b.sumPeriodLine(from, to));
+  @override
+  String sumSince(String date) => _rp('sumSince', {'date': date}, () => _b.sumSince(date));
+  @override
+  String get sumKhatmas => _r('sumKhatmas', _b.sumKhatmas);
+  @override
+  String get sumCycles => _r('sumCycles', _b.sumCycles);
+  @override
+  String get sumJuz => _r('sumJuz', _b.sumJuz);
+  @override
+  String get sumCommit => _r('sumCommit', _b.sumCommit);
+  @override
+  String get sumMembersN => _r('sumMembersN', _b.sumMembersN);
+  @override
+  String get sumAvgDays => _r('sumAvgDays', _b.sumAvgDays);
+  @override
+  String get sumFastest => _r('sumFastest', _b.sumFastest);
+  @override
+  String get sumStreak => _r('sumStreak', _b.sumStreak);
+  @override
+  String get sumAllTimePoints => _r('sumAllTimePoints', _b.sumAllTimePoints);
+  @override
+  String get sumNewMembers => _r('sumNewMembers', _b.sumNewMembers);
+  @override
+  String get sumChart => _r('sumChart', _b.sumChart);
+  @override
+  String get sumBarComplete => _r('sumBarComplete', _b.sumBarComplete);
+  @override
+  String get sumBarHalf => _r('sumBarHalf', _b.sumBarHalf);
+  @override
+  String get sumBarLow => _r('sumBarLow', _b.sumBarLow);
+  @override
+  String get sumNoCycles => _r('sumNoCycles', _b.sumNoCycles);
+  @override
+  String get sumHonors => _r('sumHonors', _b.sumHonors);
+  @override
+  String get sumTopCommitted => _r('sumTopCommitted', _b.sumTopCommitted);
+  @override
+  String get sumTopVolunteers => _r('sumTopVolunteers', _b.sumTopVolunteers);
+  @override
+  String get sumTopLate => _r('sumTopLate', _b.sumTopLate);
+  @override
+  String get sumNone => _r('sumNone', _b.sumNone);
+  @override
+  String sumTurnsOf(int n, int total) => _rp('sumTurnsOf', {'n': n, 'total': total}, () => _b.sumTurnsOf(n, total));
+  @override
+  String sumVolN(int n) => _rp('sumVolN', {'n': n}, () => _b.sumVolN(n));
+  @override
+  String get sumColPoints => _r('sumColPoints', _b.sumColPoints);
+  @override
+  String get sumColOnTime => _r('sumColOnTime', _b.sumColOnTime);
+  @override
+  String get sumColLate => _r('sumColLate', _b.sumColLate);
+  @override
+  String get sumColVol => _r('sumColVol', _b.sumColVol);
+  @override
+  String get sumColCommit => _r('sumColCommit', _b.sumColCommit);
+  @override
+  String get sumNote => _r('sumNote', _b.sumNote);
+  @override
+  String get sumPointsNote => _r('sumPointsNote', _b.sumPointsNote);
+  @override
+  String get notReadButton => _r('notReadButton', _b.notReadButton);
+  @override
+  String get notReadTitle => _r('notReadTitle', _b.notReadTitle);
+  @override
+  String get notReadBody => _r('notReadBody', _b.notReadBody);
+  @override
+  String get notReadAsText => _r('notReadAsText', _b.notReadAsText);
+  @override
+  String get notReadCopy => _r('notReadCopy', _b.notReadCopy);
+  @override
+  String get notReadCopied => _r('notReadCopied', _b.notReadCopied);
+  @override
+  String notReadHeader(String group, int n) => _rp('notReadHeader', {'group': group, 'n': n}, () => _b.notReadHeader(group, n));
+  @override
+  String notReadCount(int n, int total) => _rp('notReadCount', {'n': n, 'total': total}, () => _b.notReadCount(n, total));
+  @override
+  String notReadCountPast(int n, int total) => _rp('notReadCountPast', {'n': n, 'total': total}, () => _b.notReadCountPast(n, total));
+  @override
+  String get notReadClosing => _r('notReadClosing', _b.notReadClosing);
+  @override
+  String get notReadClosingPast => _r('notReadClosingPast', _b.notReadClosingPast);
+  @override
+  String get notReadNone => _r('notReadNone', _b.notReadNone);
+  @override
+  String notReadShare(String name) => _rp('notReadShare', {'name': name}, () => _b.notReadShare(name));
+  @override
+  String get playbackSpeed => _r('playbackSpeed', _b.playbackSpeed);
+  @override
+  String get reciterMurattal => _r('reciterMurattal', _b.reciterMurattal);
+  @override
+  String get reciterMujawwad => _r('reciterMujawwad', _b.reciterMujawwad);
+  @override
+  String get reciterTeaching => _r('reciterTeaching', _b.reciterTeaching);
+  @override
+  String get reciterHadr => _r('reciterHadr', _b.reciterHadr);
+  @override
+  String reciterSource(String source) => _rp('reciterSource', {'source': source}, () => _b.reciterSource(source));
+  @override
+  String get creditsTitle => _r('creditsTitle', _b.creditsTitle);
+  @override
+  String get creditsSubtitle => _r('creditsSubtitle', _b.creditsSubtitle);
+  @override
+  String get creditsMushaf => _r('creditsMushaf', _b.creditsMushaf);
+  @override
+  String get creditsAudio => _r('creditsAudio', _b.creditsAudio);
+  @override
+  String get creditsHadr => _r('creditsHadr', _b.creditsHadr);
+  @override
+  String get maxClaimsLabel => _r('maxClaimsLabel', _b.maxClaimsLabel);
+  @override
+  String get maxClaimsNone => _r('maxClaimsNone', _b.maxClaimsNone);
+  @override
+  String get maxClaimsOne => _r('maxClaimsOne', _b.maxClaimsOne);
+  @override
+  String get maxClaimsTwo => _r('maxClaimsTwo', _b.maxClaimsTwo);
+  @override
+  String get maxClaimsThree => _r('maxClaimsThree', _b.maxClaimsThree);
+  @override
+  String get maxClaimsNote => _r('maxClaimsNote', _b.maxClaimsNote);
+  @override
+  String get claimLimitReached => _r('claimLimitReached', _b.claimLimitReached);
+  @override
+  String get personalOnceWeek => _r('personalOnceWeek', _b.personalOnceWeek);
+  @override
+  String get personalOnceMonth => _r('personalOnceMonth', _b.personalOnceMonth);
+  @override
+  String get personalOnceHijriMonth => _r('personalOnceHijriMonth', _b.personalOnceHijriMonth);
+  @override
+  String get personalWeekStarts => _r('personalWeekStarts', _b.personalWeekStarts);
+  @override
+  String get personalMonthKind => _r('personalMonthKind', _b.personalMonthKind);
+  @override
+  String get personalGregorian => _r('personalGregorian', _b.personalGregorian);
+  @override
+  String get personalHijri => _r('personalHijri', _b.personalHijri);
+  @override
+  String get personalReadDays => _r('personalReadDays', _b.personalReadDays);
+  @override
+  String get personalHowRead => _r('personalHowRead', _b.personalHowRead);
+  @override
+  String get personalFree => _r('personalFree', _b.personalFree);
+  @override
+  String get personalSplit => _r('personalSplit', _b.personalSplit);
+  @override
+  String get personalFreeHint => _r('personalFreeHint', _b.personalFreeHint);
+  @override
+  String get personalSplitHint => _r('personalSplitHint', _b.personalSplitHint);
+  @override
+  String get personalSplitBy => _r('personalSplitBy', _b.personalSplitBy);
+  @override
+  String get personalByQuarters => _r('personalByQuarters', _b.personalByQuarters);
+  @override
+  String get personalByAyahs => _r('personalByAyahs', _b.personalByAyahs);
+  @override
+  String get personalQuartersTooFew => _r('personalQuartersTooFew', _b.personalQuartersTooFew);
+  @override
+  String get personalSplitPreview => _r('personalSplitPreview', _b.personalSplitPreview);
+  @override
+  String get personalSplitShort => _r('personalSplitShort', _b.personalSplitShort);
+  @override
+  String get personalSplitDoneWeek => _r('personalSplitDoneWeek', _b.personalSplitDoneWeek);
+  @override
+  String get personalSplitDoneMonth => _r('personalSplitDoneMonth', _b.personalSplitDoneMonth);
+  @override
+  String get personalResplitNote => _r('personalResplitNote', _b.personalResplitNote);
+  @override
+  String get personalResplitTitle => _r('personalResplitTitle', _b.personalResplitTitle);
+  @override
+  String get personalResplitBody => _r('personalResplitBody', _b.personalResplitBody);
+  @override
+  String get personalResplitOk => _r('personalResplitOk', _b.personalResplitOk);
+  @override
+  String personalSplitFewer(int count) => _rp('personalSplitFewer', {'count': count}, () => _b.personalSplitFewer(count));
+  @override
+  String get personalResplitRest => _r('personalResplitRest', _b.personalResplitRest);
+  @override
+  String get personalResplitRestSub => _r('personalResplitRestSub', _b.personalResplitRestSub);
+  @override
+  String get personalResplitRestart => _r('personalResplitRestart', _b.personalResplitRestart);
+  @override
+  String get personalResplitRestartSub => _r('personalResplitRestartSub', _b.personalResplitRestartSub);
+  @override
+  String get personalResplitNext => _r('personalResplitNext', _b.personalResplitNext);
+  @override
+  String get personalResplitNextSub => _r('personalResplitNextSub', _b.personalResplitNextSub);
+  @override
+  String get personalSplitStartsNext => _r('personalSplitStartsNext', _b.personalSplitStartsNext);
+  @override
+  String get personalSplitLate => _r('personalSplitLate', _b.personalSplitLate);
+  @override
+  String get personalSplitReview => _r('personalSplitReview', _b.personalSplitReview);
+  @override
+  String personalSplitAt(int n, int total) => _rp('personalSplitAt', {'n': n, 'total': total}, () => _b.personalSplitAt(n, total));
+  @override
+  String get personalSplitToday => _r('personalSplitToday', _b.personalSplitToday);
+  @override
+  String personalSplitTodayDone(int n, int total) => _rp('personalSplitTodayDone', {'n': n, 'total': total}, () => _b.personalSplitTodayDone(n, total));
+  @override
+  String get personalWardToday => _r('personalWardToday', _b.personalWardToday);
+  @override
+  String personalWardOfDay(String day) => _rp('personalWardOfDay', {'day': day}, () => _b.personalWardOfDay(day));
+  @override
+  String personalWardRange(String ward, String range) => _rp('personalWardRange', {'ward': ward, 'range': range}, () => _b.personalWardRange(ward, range));
+  @override
+  String personalFinishWard(String ward) => _rp('personalFinishWard', {'ward': ward}, () => _b.personalFinishWard(ward));
+  @override
+  String personalWardDone(String ward) => _rp('personalWardDone', {'ward': ward}, () => _b.personalWardDone(ward));
+  @override
+  String personalNextWard(String ward) => _rp('personalNextWard', {'ward': ward}, () => _b.personalNextWard(ward));
+  @override
+  String personalWardOpened(String ward) => _rp('personalWardOpened', {'ward': ward}, () => _b.personalWardOpened(ward));
+  @override
+  String get personalEditSurahs => _r('personalEditSurahs', _b.personalEditSurahs);
+  @override
+  String get personalEditTitle => _r('personalEditTitle', _b.personalEditTitle);
+  @override
+  String get personalEditHint => _r('personalEditHint', _b.personalEditHint);
+  @override
+  String get personalEditNeedOne => _r('personalEditNeedOne', _b.personalEditNeedOne);
+  @override
+  String get personalEditNext => _r('personalEditNext', _b.personalEditNext);
+  @override
+  String get personalEditBack => _r('personalEditBack', _b.personalEditBack);
+  @override
+  String get personalEditHow => _r('personalEditHow', _b.personalEditHow);
+  @override
+  String get personalEditRestSub => _r('personalEditRestSub', _b.personalEditRestSub);
+  @override
+  String get personalEditRestartSub => _r('personalEditRestartSub', _b.personalEditRestartSub);
+  @override
+  String get personalEditNextSub => _r('personalEditNextSub', _b.personalEditNextSub);
+  @override
+  String get personalEditConfirmTitle => _r('personalEditConfirmTitle', _b.personalEditConfirmTitle);
+  @override
+  String personalEditAdded(String names) => _rp('personalEditAdded', {'names': names}, () => _b.personalEditAdded(names));
+  @override
+  String personalEditRemoved(String names) => _rp('personalEditRemoved', {'names': names}, () => _b.personalEditRemoved(names));
+  @override
+  String get personalEditRemovedNote => _r('personalEditRemovedNote', _b.personalEditRemovedNote);
+  @override
+  String get personalEditRestExplain => _r('personalEditRestExplain', _b.personalEditRestExplain);
+  @override
+  String get personalEditRestartExplain => _r('personalEditRestartExplain', _b.personalEditRestartExplain);
+  @override
+  String personalEditNextExplainWeek(String names) => _rp('personalEditNextExplainWeek', {'names': names}, () => _b.personalEditNextExplainWeek(names));
+  @override
+  String personalEditNextExplainMonth(String names) => _rp('personalEditNextExplainMonth', {'names': names}, () => _b.personalEditNextExplainMonth(names));
+  @override
+  String get personalEditNothingLeft => _r('personalEditNothingLeft', _b.personalEditNothingLeft);
+  @override
+  String get tabExplore => _r('tabExplore', _b.tabExplore);
+  @override
+  String get joinCodeShort => _r('joinCodeShort', _b.joinCodeShort);
+  @override
+  String get sortFree => _r('sortFree', _b.sortFree);
+  @override
+  String get searchMyGroups => _r('searchMyGroups', _b.searchMyGroups);
+  @override
+  String get sortReverse => _r('sortReverse', _b.sortReverse);
+  @override
+  String get groupsReorderTitle => _r('groupsReorderTitle', _b.groupsReorderTitle);
+  @override
+  String get chooseStartBodyLater => _r('chooseStartBodyLater', _b.chooseStartBodyLater);
+  @override
+  String segmentBusyBody(String next) => _rp('segmentBusyBody', {'next': next}, () => _b.segmentBusyBody(next));
+  @override
+  String get segmentBusyOther => _r('segmentBusyOther', _b.segmentBusyOther);
+  @override
+  String get segmentBusyKeep => _r('segmentBusyKeep', _b.segmentBusyKeep);
+  @override
+  String segmentBusyHint(String next) => _rp('segmentBusyHint', {'next': next}, () => _b.segmentBusyHint(next));
+  @override
+  String get listSeparator => _r('listSeparator', _b.listSeparator);
+  @override
+  String get chooseSeatsTitle => _r('chooseSeatsTitle', _b.chooseSeatsTitle);
+  @override
+  String chooseSeatsBody(int max) => _rp('chooseSeatsBody', {'max': max}, () => _b.chooseSeatsBody(max));
+  @override
+  String seatsCount(int n, int max) => _rp('seatsCount', {'n': n, 'max': max}, () => _b.seatsCount(n, max));
+  @override
+  String seatsLimitReached(int max) => _rp('seatsLimitReached', {'max': max}, () => _b.seatsLimitReached(max));
+  @override
+  String seatsConfirm(int n) => _rp('seatsConfirm', {'n': n}, () => _b.seatsConfirm(n));
+  @override
+  String seatsRepeatWarning(String names) => _rp('seatsRepeatWarning', {'names': names}, () => _b.seatsRepeatWarning(names));
+  @override
+  String get seatsLaterNote => _r('seatsLaterNote', _b.seatsLaterNote);
+  @override
+  String pickYourWards(int max) => _rp('pickYourWards', {'max': max}, () => _b.pickYourWards(max));
+  @override
+  String get maxSeatsLabel => _r('maxSeatsLabel', _b.maxSeatsLabel);
+  @override
+  String get maxSeatsOne => _r('maxSeatsOne', _b.maxSeatsOne);
+  @override
+  String maxSeatsN(int n, String size) => _rp('maxSeatsN', {'n': n, 'size': size}, () => _b.maxSeatsN(n, size));
+  @override
+  String get maxSeatsNote => _r('maxSeatsNote', _b.maxSeatsNote);
+  @override
+  String sizeJuz(int n) => _b.sizeJuz(n);
+  @override
+  String sizeHizb(int n) => _b.sizeHizb(n);
+  @override
+  String sizeQuarters(int n) => _b.sizeQuarters(n);
+  @override
+  String get mySeatsTitle => _r('mySeatsTitle', _b.mySeatsTitle);
+  @override
+  String get memberSeats => _r('memberSeats', _b.memberSeats);
+  @override
+  String memberSeatsTitle(String name) => _rp('memberSeatsTitle', {'name': name}, () => _b.memberSeatsTitle(name));
+  @override
+  String get myOtherSeats => _r('myOtherSeats', _b.myOtherSeats);
+  @override
+  String seatNextCycle(String label) => _rp('seatNextCycle', {'label': label}, () => _b.seatNextCycle(label));
+  @override
+  String get seatDrop => _r('seatDrop', _b.seatDrop);
+  @override
+  String seatDropTitle(String label) => _rp('seatDropTitle', {'label': label}, () => _b.seatDropTitle(label));
+  @override
+  String get seatDropBody => _r('seatDropBody', _b.seatDropBody);
+  @override
+  String get seatDropped => _r('seatDropped', _b.seatDropped);
+  @override
+  String get seatDropNote => _r('seatDropNote', _b.seatDropNote);
+  @override
+  String get seatAdd => _r('seatAdd', _b.seatAdd);
+  @override
+  String get seatAddNote => _r('seatAddNote', _b.seatAddNote);
+  @override
+  String get seatAdded => _r('seatAdded', _b.seatAdded);
+  @override
+  String get seatAddedLater => _r('seatAddedLater', _b.seatAddedLater);
+  @override
+  String seatChoiceTitle(String name, String label) => _rp('seatChoiceTitle', {'name': name, 'label': label}, () => _b.seatChoiceTitle(name, label));
+  @override
+  String get seatChoiceAdd => _r('seatChoiceAdd', _b.seatChoiceAdd);
+  @override
+  String seatChoiceReplace(String label) => _rp('seatChoiceReplace', {'label': label}, () => _b.seatChoiceReplace(label));
+  @override
+  String get seatChoiceNote => _r('seatChoiceNote', _b.seatChoiceNote);
+  @override
+  String get seatNotRead => _r('seatNotRead', _b.seatNotRead);
+  @override
+  String get seatRead => _r('seatRead', _b.seatRead);
+  @override
+  String seatPartlyRead(int n) => _rp('seatPartlyRead', {'n': n}, () => _b.seatPartlyRead(n));
+  @override
+  String get qiblaTabMap => _r('qiblaTabMap', _b.qiblaTabMap);
+  @override
+  String get qiblaTabCompass => _r('qiblaTabCompass', _b.qiblaTabCompass);
+  @override
+  String get qiblaMapHint => _r('qiblaMapHint', _b.qiblaMapHint);
+  @override
+  String get qiblaMyLocation => _r('qiblaMyLocation', _b.qiblaMyLocation);
+  @override
+  String get qiblaMapApprox => _r('qiblaMapApprox', _b.qiblaMapApprox);
+  @override
+  String get reciterLowQuality => _r('reciterLowQuality', _b.reciterLowQuality);
+  @override
+  String get groupGone => _r('groupGone', _b.groupGone);
+  @override
+  String get backToGroups => _r('backToGroups', _b.backToGroups);
+  @override
+  String get offlineSaved => _r('offlineSaved', _b.offlineSaved);
+  @override
+  String get offlineSynced => _r('offlineSynced', _b.offlineSynced);
+  @override
+  String offlineSyncedPoints(int n) => _rp('offlineSyncedPoints', {'n': n}, () => _b.offlineSyncedPoints(n));
+  @override
+  String get offlineSyncedLate => _r('offlineSyncedLate', _b.offlineSyncedLate);
+  @override
+  String get offlineTaken => _r('offlineTaken', _b.offlineTaken);
+  @override
+  String get offlineFailed => _r('offlineFailed', _b.offlineFailed);
+  @override
+  String get prepareOffline => _r('prepareOffline', _b.prepareOffline);
+  @override
+  String get prepareOfflineBody => _r('prepareOfflineBody', _b.prepareOfflineBody);
+  @override
+  String get prepareOfflineDone => _r('prepareOfflineDone', _b.prepareOfflineDone);
+  @override
+  String get prepareOfflineNothing => _r('prepareOfflineNothing', _b.prepareOfflineNothing);
+  @override
+  String get offlineSection => _r('offlineSection', _b.offlineSection);
+  @override
+  String sizeMb(String n) => _rp('sizeMb', {'n': n}, () => _b.sizeMb(n));
+  @override
+  String get downloadedAudio => _r('downloadedAudio', _b.downloadedAudio);
+  @override
+  String get downloadedTafsir => _r('downloadedTafsir', _b.downloadedTafsir);
+  @override
+  String get otherTafsirs => _r('otherTafsirs', _b.otherTafsirs);
+  @override
+  String get nothingDownloaded => _r('nothingDownloaded', _b.nothingDownloaded);
+  @override
+  String get delete => _r('delete', _b.delete);
+  @override
+  String get deleteDownloads => _r('deleteDownloads', _b.deleteDownloads);
+  @override
+  String deleteAudioConfirm(String name) => _rp('deleteAudioConfirm', {'name': name}, () => _b.deleteAudioConfirm(name));
+  @override
+  String get deleteTafsirConfirm => _r('deleteTafsirConfirm', _b.deleteTafsirConfirm);
+  @override
+  String get pendingSyncNote => _r('pendingSyncNote', _b.pendingSyncNote);
+}
 
 /// ترجمة العربي بأرقام عربي في كل الجمل.
 class ArDigitsLocalizations extends AppLocalizations {
@@ -1946,7 +3883,11 @@ class LocalizedDigitsDelegate extends LocalizationsDelegate<AppLocalizations> {
   bool shouldReload(LocalizedDigitsDelegate old) => false;
 }
 
-AppLocalizations wrapDigits(AppLocalizations t) => t.localeName.startsWith('ar') ? ArDigitsLocalizations(t) : t;
+/// فوق الترجمة الأصلية: النصوص المتغيّرة من السيرفر، وبعدها الأرقام العربي في العربي.
+AppLocalizations wrapDigits(AppLocalizations t) {
+  final r = RemoteLocalizations(t);
+  return t.localeName.startsWith('ar') ? ArDigitsLocalizations(r) : r;
+}
 
 /// زي lookupAppLocalizations (للإشعارات والويدجت) بس بالأرقام العربي.
 AppLocalizations lookupLocalized(Locale locale) => wrapDigits(lookupAppLocalizations(locale));

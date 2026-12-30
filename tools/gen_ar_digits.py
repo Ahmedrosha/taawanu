@@ -4,6 +4,15 @@ import json, sys
 from collections import OrderedDict
 
 EN = json.load(open('lib/l10n/app_en.arb'), object_pairs_hook=OrderedDict)
+AR = json.load(open('lib/l10n/app_ar.arb'))
+
+
+def simple(key, ph):
+    """جملة بمتغيرات عادية (من غير جمع/اختيار ولا تنسيق): تنفع تتغيّر من السيرفر بنفس {المتغيرات}."""
+    if any('format' in (m or {}) for m in ph.values()):
+        return False
+    return not any(', plural,' in v or ', select,' in v for v in (EN.get(key, ''), AR.get(key, '')))
+
 OUT = 'lib/l10n/ar_digits.dart'
 # جمل فيها أرقام لازم تفضل زي ما هي (رقم النسخة، كود الدعوة/الخطأ، رسالة فيها لينك، كلام كتبه المستخدم).
 KEEP = {'appVersion', 'updateAvailableBody', 'errorCode', 'inviteMessage', 'chatYouPrefix'}
@@ -14,8 +23,26 @@ lines = [
     '// ignore_for_file: type=lint',
     "import 'package:flutter/widgets.dart';",
     '',
+    "import '../services/remote_texts.dart';",
     "import 'digits.dart';",
     "import 'gen/app_localizations.dart';",
+    '',
+    '/// النصوص الثابتة (من غير متغيرات) ممكن تتغيّر من السيرفر: شوف RemoteTexts. الباقي زي ما هو.',
+    'class RemoteLocalizations extends AppLocalizations {',
+    '  RemoteLocalizations(this._b) : super(_b.localeName);',
+    '  final AppLocalizations _b;',
+    '',
+    '  String _r(String key, String base) => RemoteTexts.of(localeName, key) ?? base;',
+    '',
+    '  String _rp(String key, Map<String, Object> args, String Function() base) {',
+    '    var s = RemoteTexts.of(localeName, key);',
+    '    if (s == null) return base();',
+    "    args.forEach((k, v) => s = s!.replaceAll('{$k}', '$v'));",
+    '    return s!;',
+    '  }',
+    '',
+    '@@REMOTE@@',
+    '}',
     '',
     '/// ترجمة العربي بأرقام عربي في كل الجمل.',
     'class ArDigitsLocalizations extends AppLocalizations {',
@@ -23,6 +50,7 @@ lines = [
     '  final AppLocalizations _b;',
     '',
 ]
+remote = []
 for key, val in EN.items():
     if key.startswith('@'):
         continue
@@ -30,10 +58,16 @@ for key, val in EN.items():
     ph = meta.get('placeholders', {}) if isinstance(meta, dict) else {}
     if not ph:
         lines.append(f'  @override\n  String get {key} => _b.{key};')
+        remote.append(f"  @override\n  String get {key} => _r('{key}', _b.{key});")
         continue
     params = ', '.join(f"{DART_TYPES.get(m.get('type', 'Object'), 'Object')} {n}" for n, m in ph.items())
     args = ', '.join(ph.keys())
     call = f'_b.{key}({args})'
+    if simple(key, ph):
+        vals = ', '.join(f"'{n}': {n}" for n in ph)
+        remote.append(f"  @override\n  String {key}({params}) => _rp('{key}', {{{vals}}}, () => {call});")
+    else:
+        remote.append(f'  @override\n  String {key}({params}) => {call};')
     body = call if key in KEEP else f'arDigits({call})'
     lines.append(f'  @override\n  String {key}({params}) => {body};')
 lines += [
@@ -53,13 +87,17 @@ lines += [
     '  bool shouldReload(LocalizedDigitsDelegate old) => false;',
     '}',
     '',
-    'AppLocalizations wrapDigits(AppLocalizations t) => t.localeName.startsWith(\'ar\') ? ArDigitsLocalizations(t) : t;',
+    '/// فوق الترجمة الأصلية: النصوص المتغيّرة من السيرفر، وبعدها الأرقام العربي في العربي.',
+    'AppLocalizations wrapDigits(AppLocalizations t) {',
+    '  final r = RemoteLocalizations(t);',
+    "  return t.localeName.startsWith('ar') ? ArDigitsLocalizations(r) : r;",
+    '}',
     '',
     '/// زي lookupAppLocalizations (للإشعارات والويدجت) بس بالأرقام العربي.',
     'AppLocalizations lookupLocalized(Locale locale) => wrapDigits(lookupAppLocalizations(locale));',
     '',
 ]
-text = '\n'.join(lines)
+text = '\n'.join(lines).replace('@@REMOTE@@', '\n'.join(remote))
 if '--check' in sys.argv:
     if open(OUT).read() != text:
         sys.exit('lib/l10n/ar_digits.dart مش متحدّث: شغّل python3 tools/gen_ar_digits.py')

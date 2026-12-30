@@ -1,0 +1,10 @@
+{
+  "ar": {
+    "donePortionsN": "الأوراد الإضافية المكتملة ({n})",
+    "donePortionsTitle": "الأوراد الإضافية المكتملة في هذه الدورة"
+  },
+  "en": {
+    "donePortionsN": "Completed extra portions ({n})",
+    "donePortionsTitle": "Extra portions completed this cycle"
+  }
+}

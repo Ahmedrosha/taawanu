@@ -13,6 +13,7 @@ import 'services/groups_service.dart';
 import 'services/home_widgets.dart';
 import 'services/prefs.dart';
 import 'services/push_service.dart';
+import 'services/remote_texts.dart';
 import 'services/reading_time.dart';
 import 'services/update_service.dart';
 import 'services/personal_ward.dart';
@@ -21,6 +22,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await Prefs.init();
+  // نصوص الواجهة اللي بتتغيّر من السيرفر (المحفوظ على طول، والجديد في الخلفية).
+  await RemoteTexts.init();
   localeNotifier.value = Prefs.instance.locale;
   themeModeNotifier.value = Prefs.instance.themeMode;
   // الإشعارات بتبدأ بعد تسجيل الدخول، وبتقف بعد الخروج.
