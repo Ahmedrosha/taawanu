@@ -1,7 +1,9 @@
 {
   "ar": {
     "donePortionsN": "الأوراد الإضافية المكتملة ({n})",
-    "donePortionsTitle": "الأوراد الإضافية المكتملة في هذه الدورة"
+    "donePortionsTitle": "الأوراد الإضافية المكتملة في هذه الدورة",
+    "finishAll": "خلصت الورد ده",
+    "confirmFinishTitle": "خلصت الورد ده؟"
   },
   "en": {
     "donePortionsN": "Completed extra portions ({n})",
