@@ -203,9 +203,13 @@ class GroupsService with WidgetsBindingObserver {
     required int cycleStartDayOfMonth,
     required LatePolicy lateDefault,
     int startSegment = 0,
+    int maxSeats = 1,
+    List<int> extraSegments = const [],
   }) async {
     final data = await _call('createGroup', {
       'startSegment': startSegment,
+      if (maxSeats > 1) 'maxSeats': maxSeats,
+      if (extraSegments.isNotEmpty) 'extraSegments': extraSegments,
       'name': name,
       'type': isPrivate ? 'private' : 'public',
       'wardQuarters': wardQuarters,
@@ -274,11 +278,28 @@ class GroupsService with WidgetsBindingObserver {
   Future<GroupPreview> previewPublic(String groupId) async =>
       GroupPreview.fromMap(await _call('previewPublicGroup', {'groupId': groupId}));
 
-  Future<String> join(String codeOrLink, {int? segment}) async =>
-      (await _call('joinGroup', {'code': codeOrLink, 'segment': segment}))['groupId'] as String;
+  /// [extraSegments]: أوراد ثابتة زيادة مع الأساسي (لو الأدمن سامح بأكتر من ورد).
+  Future<String> join(String codeOrLink, {int? segment, List<int> extraSegments = const []}) async =>
+      (await _call('joinGroup', {
+        'code': codeOrLink,
+        'segment': segment,
+        if (extraSegments.isNotEmpty) 'extraSegments': extraSegments,
+      }))['groupId'] as String;
 
-  Future<String> joinPublic(String groupId, {int? segment}) async =>
-      (await _call('joinPublicGroup', {'groupId': groupId, 'segment': segment}))['groupId'] as String;
+  Future<String> joinPublic(String groupId, {int? segment, List<int> extraSegments = const []}) async =>
+      (await _call('joinPublicGroup', {
+        'groupId': groupId,
+        'segment': segment,
+        if (extraSegments.isNotEmpty) 'extraSegments': extraSegments,
+      }))['groupId'] as String;
+
+  /// ورد ثابت كمان للعضو (أو لعضو تاني لو اللي بينادي أدمن أو مساعد). بيرجّع true لو ورد الدورة دي اتسلّم له.
+  Future<bool> addSeat(String groupId, int segment, {String? memberUid}) async =>
+      (await _call('addSeat', {'groupId': groupId, 'segment': segment, if (memberUid != null) 'uid': memberUid}))['startsNow'] == true;
+
+  /// يسيب ورد من أوراده الثابتة ويحتفظ بالباقي.
+  Future<void> dropSeat(String groupId, int segment, {String? memberUid}) =>
+      _call('dropSeat', {'groupId': groupId, 'segment': segment, if (memberUid != null) 'uid': memberUid});
 
   // ---------- القراءة والتقدم ----------
 

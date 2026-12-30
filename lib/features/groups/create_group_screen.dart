@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../l10n/gen/app_localizations.dart';
+import '../../models/group_models.dart' show repeatedNextCycle, seatCap;
 import '../../models/group_options.dart';
 import '../../services/groups_service.dart';
 import '../../theme/app_colors.dart';
@@ -24,6 +25,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   bool _isPrivate = true;
   int _ward = 8; // جزء
   int? _startSegment; // ورد الأدمن في أول دورة — لازم يختاره بنفسه
+
+  /// أقصى أوراد ثابتة للعضو في المجموعة، وأوراد الأدمن الزيادة.
+  int _maxSeats = 1;
+  List<int> _extra = const [];
   int _cycleCount = 1;
   CycleUnit _unit = CycleUnit.week;
   int _startDay = 5; // الجمعة (٠ = الأحد)
@@ -56,6 +61,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         cycleStartDayOfMonth: _startDayOfMonth,
         lateDefault: _late,
         startSegment: start,
+        maxSeats: _maxSeats,
+        extraSegments: _extra,
       );
       messenger.showSnackBar(SnackBar(content: Text(t.groupCreated)));
       if (mounted) context.pushReplacement('/group/$groupId');
@@ -134,6 +141,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                     onSelected: (_) => setState(() {
                       _ward = w;
                       _startSegment = null;
+                      _extra = const [];
+                      _maxSeats = _maxSeats.clamp(1, seatCap(w));
                     }),
                   ),
               ],
@@ -145,23 +154,73 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             ),
             const SizedBox(height: 20),
 
+            // أقصى عدد أوراد ثابتة للعضو (السقف ٦ أجزاء على حسب حجم الورد).
+            if (seatCap(_ward) > 1) ...[
+              Text(t.maxSeatsLabel, style: label),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                key: ValueKey('maxSeats-$_ward'),
+                initialValue: _maxSeats.clamp(1, seatCap(_ward)),
+                items: [
+                  for (var n = 1; n <= seatCap(_ward); n++)
+                    DropdownMenuItem(value: n, child: Text(n == 1 ? t.maxSeatsOne : t.maxSeatsN(n, sizeLabel(t, _ward * n)))),
+                ],
+                onChanged: (v) => setState(() {
+                  _maxSeats = v ?? 1;
+                  if (_extra.length + 1 > _maxSeats) _extra = _extra.sublist(0, _maxSeats - 1);
+                }),
+              ),
+              const SizedBox(height: 6),
+              Text(t.maxSeatsNote, style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
+              const SizedBox(height: 20),
+            ],
+
             Text(t.adminStartLabel, style: label),
             const SizedBox(height: 4),
             Text(t.adminStartHint, style: text.bodySmall?.copyWith(color: AppColors.textMuted)),
             const SizedBox(height: 8),
             SegmentChoiceTile(
-              label: _startSegment == null ? t.pickYourWard : segmentLabel(t, _startSegment!, _ward),
+              label: _startSegment == null
+                  ? (_maxSeats > 1 ? t.pickYourWards(_maxSeats) : t.pickYourWard)
+                  : [for (final x in ([_startSegment!, ..._extra]..sort())) segmentLabel(t, x, _ward)].join(t.listSeparator),
               empty: _startSegment == null,
               onTap: () async {
-                final seg = await showSegmentPicker(
-                  context,
-                  wardQuarters: _ward,
-                  slots: totalQuarters ~/ _ward,
-                  selected: _startSegment,
-                );
-                if (seg != null && mounted) setState(() => _startSegment = seg);
+                final slots = totalQuarters ~/ _ward;
+                if (_maxSeats > 1) {
+                  final picked = await showSegmentsPicker(
+                    context,
+                    wardQuarters: _ward,
+                    slots: slots,
+                    max: _maxSeats,
+                    selected: {if (_startSegment != null) _startSegment!, ..._extra},
+                  );
+                  if (picked != null && picked.isNotEmpty && mounted) {
+                    setState(() {
+                      _startSegment = picked.first;
+                      _extra = picked.sublist(1);
+                    });
+                  }
+                  return;
+                }
+                final seg = await showSegmentPicker(context, wardQuarters: _ward, slots: slots, selected: _startSegment);
+                if (seg != null && mounted) {
+                  setState(() {
+                    _startSegment = seg;
+                    _extra = const [];
+                  });
+                }
               },
             ),
+            if (_extra.isNotEmpty && repeatedNextCycle([_startSegment!, ..._extra], totalQuarters ~/ _ward).isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  t.seatsRepeatWarning([
+                    for (final x in repeatedNextCycle([_startSegment!, ..._extra], totalQuarters ~/ _ward)) segmentLabel(t, x, _ward),
+                  ].join(t.listSeparator)),
+                  style: text.bodySmall?.copyWith(color: AppColors.statusInProgress, height: 1.5),
+                ),
+              ),
             const SizedBox(height: 20),
 
             Text(t.cycleLabel, style: label),

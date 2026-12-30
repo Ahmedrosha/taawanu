@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
+import '../models/group_models.dart' show repeatedNextCycle;
 import '../services/quran_repository.dart';
 import '../theme/app_colors.dart';
+import 'ui.dart' show StatusPill;
 
 /// الخانة اللي بتقرا قطعة معينة في دورة معينة (زي السيرفر بالظبط).
 int segmentForSlot(int slot, int cycle, int slots) => ((slot + cycle - 1) % slots + slots) % slots;
@@ -321,4 +323,145 @@ class SegmentChoiceTile extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// اختيار أكتر من ورد ثابت (لحد [max]). بيرجّع الأوراد مرتبة بترتيب المصحف، أو null لو اتقفل.
+/// بينبّه لو فيه أوراد ورا بعض (هتتكرر على العضو الدورة الجاية).
+Future<List<int>?> showSegmentsPicker(
+  BuildContext context, {
+  required int wardQuarters,
+  required int slots,
+  required int max,
+  Set<int> selected = const {},
+  Set<int> taken = const {},
+  Set<int> later = const {},
+  int? focus,
+}) {
+  return showModalBottomSheet<List<int>>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (context) => _SegmentsSheet(
+      wardQuarters: wardQuarters,
+      slots: slots,
+      max: max,
+      initial: selected,
+      taken: taken,
+      later: later,
+      focus: focus,
+    ),
+  );
+}
+
+class _SegmentsSheet extends StatefulWidget {
+  const _SegmentsSheet({
+    required this.wardQuarters,
+    required this.slots,
+    required this.max,
+    required this.initial,
+    required this.taken,
+    required this.later,
+    this.focus,
+  });
+
+  final int wardQuarters;
+  final int slots;
+  final int max;
+  final Set<int> initial;
+  final Set<int> taken;
+  final Set<int> later;
+  final int? focus;
+
+  @override
+  State<_SegmentsSheet> createState() => _SegmentsSheetState();
+}
+
+class _SegmentsSheetState extends State<_SegmentsSheet> {
+  late final Set<int> _on = {...widget.initial}..removeAll(widget.taken);
+
+  void _toggle(int seg) {
+    if (_on.contains(seg)) {
+      setState(() => _on.remove(seg));
+    } else if (_on.length < widget.max) {
+      setState(() => _on.add(seg));
+    } else {
+      final t = AppLocalizations.of(context);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(t.seatsLimitReached(widget.max))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final repeated = repeatedNextCycle(_on, widget.slots);
+    final anyLater = _on.any(widget.later.contains);
+    String names(Iterable<int> segs) => [for (final s in segs) segmentLabel(t, s, widget.wardQuarters)].join(t.listSeparator);
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.85,
+      maxChildSize: 0.95,
+      builder: (context, scroll) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(child: Text(t.chooseSeatsTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                StatusPill(label: t.seatsCount(_on.length, widget.max), color: AppColors.accent),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(t.chooseSeatsBody(widget.max), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            const SizedBox(height: 12),
+            Expanded(
+              child: SegmentGrid(
+                scroll: scroll,
+                wardQuarters: widget.wardQuarters,
+                slots: widget.slots,
+                selected: _on.isEmpty ? null : (_on.toList()..sort()).first,
+                focus: widget.focus,
+                cell: (seg, label) => _SegmentCell(
+                  label: label,
+                  tooltip: segmentLabel(t, seg, widget.wardQuarters),
+                  selected: _on.contains(seg),
+                  taken: widget.taken.contains(seg),
+                  later: widget.later.contains(seg),
+                  holder: null,
+                  onTap: () => _toggle(seg),
+                ),
+              ),
+            ),
+            if (repeated.isNotEmpty) _note(Icons.warning_amber_rounded, AppColors.statusInProgress, t.seatsRepeatWarning(names(repeated))),
+            if (anyLater) _note(Icons.schedule, AppColors.textMuted, t.seatsLaterNote),
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
+                child: FilledButton(
+                  onPressed: _on.isEmpty ? null : () => Navigator.pop(context, _on.toList()..sort()),
+                  child: Text(_on.isEmpty ? t.pickWardFirst : t.seatsConfirm(_on.length)),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _note(IconData icon, Color color, String text) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: TextStyle(fontSize: 12, height: 1.6, color: AppColors.text))),
+          ],
+        ),
+      );
 }

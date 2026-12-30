@@ -24,10 +24,30 @@ export const createGroup = onCall(async (request) => {
   const uid = requireUid(request);
   let input;
   let startSegment = 0;
+  // أقصى أوراد ثابتة للعضو (الافتراضي ١)، وأوراد الأدمن الزيادة لو اختار أكتر من ورد.
+  let maxSeats = 1;
+  const extraSlots: number[] = [];
   try {
     input = parseNewGroup(request.data);
     // الأدمن بيختار الجزء اللي هيبدأ بيه (مثلًا لو جاي من ختمة شغالة على الواتساب).
     startSegment = parseSegment(request.data?.startSegment, input.slots) ?? 0;
+    const cap = seatCap(input.wardQuarters);
+    const rawMax = request.data?.maxSeats;
+    if (rawMax !== undefined && rawMax !== null) {
+      if (typeof rawMax !== 'number' || !Number.isInteger(rawMax) || rawMax < 1 || rawMax > cap) {
+        throw new ValidationError(`maxSeats must be 1 to ${cap}`);
+      }
+      maxSeats = rawMax;
+    }
+    const rawExtra: unknown[] = Array.isArray(request.data?.extraSegments) ? request.data.extraSegments : [];
+    const primary = slotForSegment(startSegment, 1, input.slots);
+    for (const x of rawExtra) {
+      const seg = parseSegment(x, input.slots);
+      if (seg === null) continue;
+      const s = slotForSegment(seg, 1, input.slots);
+      if (s !== primary && !extraSlots.includes(s)) extraSlots.push(s);
+    }
+    if (extraSlots.length + 1 > maxSeats) throw new ValidationError('Too many portions for the admin');
   } catch (e) {
     asInvalid(e);
   }
@@ -44,8 +64,9 @@ export const createGroup = onCall(async (request) => {
   batch.set(ref, {
     ...input,
     adminId: uid,
-    memberCount: 1,
-    hasFreeSlots: input.slots > 1,
+    memberCount: 1 + extraSlots.length,
+    hasFreeSlots: input.slots > 1 + extraSlots.length,
+    ...(maxSeats > 1 ? { maxSeats } : {}),
     status: 'forming',
     currentCycle: 0,
     khatmasCompleted: 0,
@@ -54,6 +75,7 @@ export const createGroup = onCall(async (request) => {
   });
   batch.set(ref.collection('members').doc(uid), {
     role: 'admin', slot: slotForSegment(startSegment, 1, input.slots), joinedAt: now, name: me.name, points: 0, readCount: 0,
+    ...(extraSlots.length ? { extraSlots } : {}),
     ...(me.photoUrl ? { photoUrl: me.photoUrl } : {}),
   });
   batch.set(userGroupIndexRef(uid, ref.id), {

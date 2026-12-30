@@ -28,12 +28,41 @@ class _JoinScreenState extends State<JoinScreen> {
   /// الورد اللي العضو اختاره. لازم يختار بنفسه قبل الانضمام (مفيش اختيار افتراضي).
   int? _segment;
 
+  /// أوراد ثابتة زيادة (لو الأدمن سامح بأكتر من ورد للعضو).
+  List<int> _extra = const [];
+
   Future<GroupPreview> _load() {
     final svc = GroupsService.instance;
     return widget.publicGroupId != null ? svc.previewPublic(widget.publicGroupId!) : svc.previewInvite(widget.code!);
   }
 
+  /// كل الأوراد اللي اختارها، بترتيب المصحف.
+  List<int> get _chosen => _segment == null ? const [] : ([_segment!, ..._extra]..sort());
+
+  /// المجموعة بتسمح بأكتر من ورد: اختيار متعدد بعدّاد وتنبيه التكرار.
+  Future<void> _pickMany(GroupPreview p) async {
+    final picked = await showSegmentsPicker(
+      context,
+      wardQuarters: p.wardQuarters,
+      slots: p.slots,
+      // مينفعش ياخد أكتر من الأماكن الفاضية.
+      max: p.maxSeats.clamp(1, p.slots - p.memberCount),
+      selected: _chosen.toSet(),
+      taken: p.takenSegments,
+      later: p.busySegments,
+      focus: _segment ?? p.firstFreeSegment,
+    );
+    if (picked == null || picked.isEmpty || !mounted) return;
+    // الأساسي: أول ورد يقدر يقراه من دلوقتي (مش متاخد الدورة دي)، وإلا أول واحد.
+    final primary = picked.firstWhere((s) => !p.busySegments.contains(s), orElse: () => picked.first);
+    setState(() {
+      _segment = primary;
+      _extra = [for (final s in picked) if (s != primary) s];
+    });
+  }
+
   Future<void> _pick(GroupPreview p) async {
+    if (p.maxSeats > 1 && p.slots - p.memberCount > 1) return _pickMany(p);
     final t = AppLocalizations.of(context);
     final seg = await showSegmentPicker(
       context,
@@ -63,7 +92,10 @@ class _JoinScreenState extends State<JoinScreen> {
       if (!mounted) return;
       if (ok != true) return _pick(p);
     }
-    setState(() => _segment = seg);
+    setState(() {
+      _segment = seg;
+      _extra = const [];
+    });
   }
 
   Future<void> _join(GroupPreview p) async {
@@ -77,8 +109,8 @@ class _JoinScreenState extends State<JoinScreen> {
     try {
       final svc = GroupsService.instance;
       groupId = widget.publicGroupId != null
-          ? await svc.joinPublic(p.groupId, segment: segment)
-          : await svc.join(widget.code!, segment: segment);
+          ? await svc.joinPublic(p.groupId, segment: segment, extraSegments: _extra)
+          : await svc.join(widget.code!, segment: segment, extraSegments: _extra);
       ok = true;
     } on FirebaseFunctionsException catch (e) {
       if (e.code == 'already-exists') {
@@ -87,6 +119,7 @@ class _JoinScreenState extends State<JoinScreen> {
         if (mounted) {
           setState(() {
             _segment = null;
+            _extra = const [];
             _preview = _load();
           });
         }
@@ -185,11 +218,34 @@ class _JoinScreenState extends State<JoinScreen> {
                         ),
                         const SizedBox(height: 8),
                         SegmentChoiceTile(
-                          label: _segment == null ? t.pickYourWard : segmentLabel(t, _segment!, p.wardQuarters),
+                          label: _segment == null
+                              ? (p.maxSeats > 1 ? t.pickYourWards(p.maxSeats) : t.pickYourWard)
+                              : [for (final s in _chosen) segmentLabel(t, s, p.wardQuarters)].join(t.listSeparator),
                           empty: _segment == null,
                           onTap: _busy ? null : () => _pick(p),
                         ),
-                        if (_segment != null && p.busySegments.contains(_segment))
+                        if (_extra.isNotEmpty && repeatedNextCycle(_chosen, p.slots).isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                t.seatsRepeatWarning([
+                                  for (final s in repeatedNextCycle(_chosen, p.slots)) segmentLabel(t, s, p.wardQuarters),
+                                ].join(t.listSeparator)),
+                                style: TextStyle(fontSize: 12, color: AppColors.statusInProgress, height: 1.5),
+                              ),
+                            ),
+                          ),
+                        if (_extra.isNotEmpty && _chosen.any(p.busySegments.contains))
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(t.seatsLaterNote, style: TextStyle(fontSize: 12, color: AppColors.statusInProgress, height: 1.5)),
+                            ),
+                          ),
+                        if (_extra.isEmpty && _segment != null && p.busySegments.contains(_segment))
                           Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Align(

@@ -29,6 +29,7 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
   late LatePolicy _late = LatePolicy.values.byName(widget.group.lateDefault);
   late bool _open = widget.group.isOpen;
   late int _maxClaims = widget.group.maxClaims;
+  late int _maxSeats = widget.group.seatLimit;
   bool _busy = false;
 
   @override
@@ -54,6 +55,8 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
         'lateDefault': _late.name,
         'isOpen': _open,
         'maxClaims': _maxClaims,
+        // لو اتغيّر بس (السيرفر القديم مش بيعرفه).
+        if (_maxSeats != widget.group.seatLimit) 'maxSeats': _maxSeats,
       }),
       success: t.saved,
     );
@@ -151,6 +154,25 @@ class _GroupSettingsScreenState extends State<GroupSettingsScreen> {
           ),
           const SizedBox(height: 6),
           Text(t.maxClaimsNote, style: Theme.of(context).textTheme.bodySmall),
+          // أقصى عدد أوراد ثابتة للعضو (السقف ٦ أجزاء على حسب حجم الورد).
+          if (seatCap(widget.group.wardQuarters) > 1) ...[
+            const SizedBox(height: 20),
+            Text(t.maxSeatsLabel, style: label),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<int>(
+              initialValue: _maxSeats,
+              items: [
+                for (var n = 1; n <= seatCap(widget.group.wardQuarters); n++)
+                  DropdownMenuItem(
+                    value: n,
+                    child: Text(n == 1 ? t.maxSeatsOne : t.maxSeatsN(n, sizeLabel(t, widget.group.wardQuarters * n))),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _maxSeats = v ?? _maxSeats),
+            ),
+            const SizedBox(height: 6),
+            Text(t.maxSeatsNote, style: Theme.of(context).textTheme.bodySmall),
+          ],
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,

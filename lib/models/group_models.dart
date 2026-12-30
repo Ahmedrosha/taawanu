@@ -23,6 +23,7 @@ class Group {
     required this.currentCycle,
     required this.isOpen,
     this.maxClaims = 0,
+    this.maxSeats = 1,
     required this.khatmasCompleted,
     this.nextCycleAt,
     this.createdAt,
@@ -50,6 +51,12 @@ class Group {
 
   /// أقصى عدد أوراد إضافية العضو يتطوع بيها ولسه ماخلّصهاش (٠ = من غير حد).
   final int maxClaims;
+
+  /// أقصى عدد أوراد ثابتة للعضو (الأدمن بيحدده، والافتراضي ١).
+  final int maxSeats;
+
+  /// الحد الفعلي: إعداد الأدمن جوه سقف الـ٦ أجزاء.
+  int get seatLimit => maxSeats.clamp(1, seatCap(wardQuarters));
   final int khatmasCompleted;
   final DateTime? nextCycleAt;
   final DateTime? createdAt;
@@ -82,6 +89,7 @@ class Group {
       currentCycle: _int(d['currentCycle']),
       isOpen: (d['isOpen'] as bool?) ?? true,
       maxClaims: _int(d['maxClaims']),
+      maxSeats: _int(d['maxSeats'], 1),
       khatmasCompleted: _int(d['khatmasCompleted']),
       nextCycleAt: _date(d['nextCycleAt']),
       createdAt: _date(d['createdAt']),
@@ -94,6 +102,7 @@ class Member {
     required this.uid,
     required this.role,
     required this.slot,
+    this.extraSlots = const [],
     required this.name,
     this.photoUrl,
     required this.points,
@@ -105,6 +114,13 @@ class Member {
   final String uid;
   final String role;
   final int slot;
+
+  /// مقاعد ثابتة إضافية (عضو له أكتر من ورد كل دورة).
+  final List<int> extraSlots;
+
+  /// مقاعده كلها: الأساسي وبعده الإضافية.
+  List<int> get seats => [slot, for (final s in extraSlots) if (s != slot) s];
+
   /// لو الأدمن غيّر ورد العضو بعد ما بدأ يقرا: الورد الحالي لحد آخر الدورة دي.
   final int? nowSegCycle;
   final int? nowSeg;
@@ -127,6 +143,7 @@ class Member {
       uid: doc.id,
       role: (d['role'] as String?) ?? 'member',
       slot: _int(d['slot']),
+      extraSlots: [for (final s in (d['extraSlots'] as List?) ?? const []) if (s is num) s.toInt()],
       name: (d['name'] as String?) ?? '—',
       photoUrl: d['photoUrl'] as String?,
       points: _int(d['points']),
@@ -248,6 +265,8 @@ class Portion {
     this.recordedBy,
     this.doneCycle,
     this.claimed = false,
+    this.originalUid,
+    this.late = false,
   });
 
   final String id;
@@ -266,6 +285,15 @@ class Portion {
   /// العضو اتطوع بيه بنفسه (مش الأدمن اللي حدده ولا اترحّل له).
   final bool claimed;
 
+  /// صاحب الورد الأصلي (للمترحّل، ولورد المقعد الثابت).
+  final String? originalUid;
+
+  /// ورد مقعد ثابت اتأخر عن دورته.
+  final bool late;
+
+  /// ورد مقعد ثابت إضافي لعضو (ورده هو كل دورة، مش تطوع).
+  bool get isSeat => origin == 'seat';
+
   bool get isOpen => status == 'open';
   bool get isDone => status == 'done';
 
@@ -283,6 +311,8 @@ class Portion {
         recordedBy: recordedBy,
         doneCycle: doneCycle,
         claimed: claimed,
+        originalUid: originalUid,
+        late: late,
       );
   double get progress => quarterCount == 0 ? 0 : (isDone ? 1 : quartersRead / quarterCount);
 
@@ -301,6 +331,8 @@ class Portion {
       recordedBy: d['recordedBy'] as String?,
       doneCycle: (d['doneCycle'] as num?)?.toInt(),
       claimed: d['claimedAt'] != null,
+      originalUid: d['originalUid'] as String?,
+      late: d['late'] == true,
     );
   }
 }
@@ -327,6 +359,7 @@ class GroupPreview {
     required this.pickCycle,
     required this.takenSegments,
     this.busySegments = const {},
+    this.maxSeats = 1,
     this.code,
   });
 
@@ -348,6 +381,9 @@ class GroupPreview {
 
   /// ختمة شغالة: مقعد فاضي بس ورد الدورة دي مش متاح (متطوع خده). اللي يختاره بيبدأ من الدورة الجاية.
   final Set<int> busySegments;
+
+  /// أقصى عدد أوراد ثابتة العضو ياخدها في المجموعة دي.
+  final int maxSeats;
   final String? code;
 
   /// أول جزء فاضي (الاختيار الافتراضي).
@@ -374,6 +410,23 @@ class GroupPreview {
         pickCycle: _int(d['pickCycle'], 1),
         takenSegments: {for (final s in (d['takenSegments'] as List?) ?? const []) _int(s)},
         busySegments: {for (final s in (d['busySegments'] as List?) ?? const []) _int(s)},
+        maxSeats: _int(d['maxSeats'], 1).clamp(1, seatCap(_int(d['wardQuarters'], 8))),
         code: d['code'] as String?,
       );
+}
+
+/// أقصى حجم لأوراد العضو الثابتة: ٦ أجزاء (٤٨ ربع).
+const maxMemberQuarters = 48;
+
+/// أقصى عدد أوراد ثابتة للعضو على حسب حجم الورد (جزء: ٦، حزب: ١٢، جزءين: ٣). أقله ١.
+int seatCap(int wardQuarters) {
+  final n = wardQuarters <= 0 ? 1 : maxMemberQuarters ~/ wardQuarters;
+  return n < 1 ? 1 : n;
+}
+
+/// الأوراد اللي هتتكرر على العضو الدورة الجاية لو خد [segments] (كل ورد بيتحرك خطوة كل دورة):
+/// أوراد الدورة الجاية اللي قراها في الدورة دي.
+List<int> repeatedNextCycle(Iterable<int> segments, int slots) {
+  final now = segments.toSet();
+  return [for (final s in now) if (now.contains((s + 1) % slots)) (s + 1) % slots]..sort();
 }

@@ -51,3 +51,10 @@ String roleLabel(AppLocalizations t, String role) => switch (role) {
       'assistant' => t.roleAssistant,
       _ => t.roleMember,
     };
+
+/// حجم بالأرباع ككلام: "٣ أجزاء"، "حزبين"، "٦ أرباع" (لإعداد أقصى أوراد العضو).
+String sizeLabel(AppLocalizations t, int quarters) {
+  if (quarters % 8 == 0) return t.sizeJuz(quarters ~/ 8);
+  if (quarters % 4 == 0) return t.sizeHizb(quarters ~/ 4);
+  return t.sizeQuarters(quarters);
+}
