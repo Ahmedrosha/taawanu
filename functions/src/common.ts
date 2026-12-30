@@ -27,19 +27,25 @@ export interface GroupDoc {
   utcOffsetMinutes: number;
   lateDefault: 'ask' | 'carry' | 'distribute' | 'volunteer';
   adminId: string;
+  /** عدد المقاعد المحجوزة (العضو اللي له ٣ أوراد ثابتة بيتحسب ٣). */
   memberCount: number;
   status: 'forming' | 'active';
   currentCycle: number;
   isOpen: boolean;
   /** أقصى عدد أوراد إضافية العضو يتطوع بيها ولسه ماخلّصهاش (٠ أو مش موجود = من غير حد). */
   maxClaims?: number;
+  /** أقصى عدد أوراد ثابتة للعضو (الافتراضي ١). السقف ٦ أجزاء: rotation.seatCap. */
+  maxSeats?: number;
   hasFreeSlots: boolean;
   khatmasCompleted: number;
 }
 
 export interface MemberDoc {
   role: Role;
+  /** المقعد الأساسي: ورده في الدورة assignment. */
   slot: number;
+  /** مقاعد ثابتة إضافية: وردها في الدورة portion بـorigin = 'seat' متسلّم له من أول الدورة. */
+  extraSlots?: number[];
   name: string;
   photoUrl?: string;
   points?: number;

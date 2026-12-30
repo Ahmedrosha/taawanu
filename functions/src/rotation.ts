@@ -83,3 +83,24 @@ export function pickCycle(status: string, currentCycle: number, forMove: boolean
 export function takenSegments(memberSlots: number[], cycle: number, slots: number): number[] {
   return memberSlots.map((s) => segmentFor(s, cycle, slots)).sort((a, b) => a - b);
 }
+
+/** أقصى حجم لأوراد العضو الثابتة في المجموعة: ٦ أجزاء (٤٨ ربع). */
+export const MAX_MEMBER_QUARTERS = 48;
+
+/** أقصى عدد أوراد ثابتة ممكن الأدمن يسمح بيه للعضو، على حسب حجم الورد (جزء: ٦، حزب: ١٢، جزءين: ٣). أقله ١. */
+export function seatCap(wardQuarters: number): number {
+  return Math.max(1, Math.floor(MAX_MEMBER_QUARTERS / wardQuarters));
+}
+
+/** عدد الأوراد الثابتة المسموح للعضو في المجموعة: إعداد الأدمن (الافتراضي ١) جوه السقف. */
+export function seatLimit(maxSeats: unknown, wardQuarters: number): number {
+  const v = typeof maxSeats === 'number' && Number.isInteger(maxSeats) ? maxSeats : 1;
+  return Math.min(Math.max(1, v), seatCap(wardQuarters));
+}
+
+/** مقاعد العضو كلها: الأساسي وبعده الإضافية (من غير تكرار). */
+export function seatsOf(m: { slot: number; extraSlots?: number[] | null }): number[] {
+  const out = [m.slot];
+  for (const s of m.extraSlots ?? []) if (Number.isInteger(s) && !out.includes(s)) out.push(s);
+  return out;
+}

@@ -9,7 +9,7 @@ import {
 } from './common';
 import { applyAssignmentProgress, applyPortionProgress, releaseMemberWork, rescheduleCurrentCycle } from './cycles';
 import { notifyUsers } from './notify';
-import { rangeLabel, segmentFor, segmentRange, slotForSegment } from './rotation';
+import { rangeLabel, seatCap, seatsOf, segmentFor, segmentRange, slotForSegment } from './rotation';
 import { cleanDisplayName, CYCLE_UNITS, LATE_POLICIES, parseNewGroup, parseSegment, ValidationError } from './validation';
 
 /** حد أقصى لعدد المجموعات اللي المستخدم الواحد يقدر يعملها، ضد الإساءة. */
@@ -105,9 +105,18 @@ export const updateGroupSettings = onCall(async (request) => {
     if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 10) throw new HttpsError('invalid-argument', 'maxClaims');
     update.maxClaims = v;
   }
+  const before = (await groupRef(groupId).get()).data() ?? {};
+  if (d.maxSeats !== undefined) {
+    // أقصى عدد أوراد ثابتة للعضو: من ١ لحد ما يساوي ٦ أجزاء على حسب حجم الورد.
+    const v = d.maxSeats;
+    const cap = seatCap(Number(before.wardQuarters) || 8);
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 1 || v > cap) {
+      throw new HttpsError('invalid-argument', 'maxSeats', { max: cap });
+    }
+    update.maxSeats = v;
+  }
   if (Object.keys(update).length === 0) return { ok: true };
 
-  const before = (await groupRef(groupId).get()).data() ?? {};
   await groupRef(groupId).update(update);
   // تغيير المواعيد بيعدّل نهاية الدورة الحالية (مش بس اللي بعدها).
   const scheduleFields = ['cycleCount', 'cycleUnit', 'cycleStartDay', 'cycleStartHour', 'cycleStartDayOfMonth', 'utcOffsetMinutes'];
@@ -134,7 +143,8 @@ export async function removeFromGroup(groupId: string, uid: string): Promise<voi
     tx.delete(memberRef(groupId, uid));
     tx.delete(userGroupIndexRef(uid, groupId));
     tx.update(groupRef(groupId), {
-      memberCount: Math.max(0, g.memberCount - 1),
+      // بيفضّي مقاعده كلها (الأساسي والإضافية).
+      memberCount: Math.max(0, g.memberCount - (m ? seatsOf(m).length : 1)),
       hasFreeSlots: true,
       // الخرايط القديمة تفضل تعرض اسمه الحقيقي (مع "خرج").
       ...(m?.name ? { [`formerNames.${uid}`]: m.name } : {}),
@@ -243,6 +253,10 @@ async function planMove(groupId: string, target: string, segment: number): Promi
   if (!mine) throw new HttpsError('not-found', 'Not a member.');
   const oldSlot = mine.get('slot') as number;
   const newSlot = slotForSegment(segment, n, g.slots);
+  // الجزء ده مقعد ثابت إضافي لحد (حتى العضو نفسه): النقل والتبديل مش بيمشوا عليه.
+  if (members.docs.some((d) => seatsOf(d.data() as MemberDoc).slice(1).includes(newSlot))) {
+    throw new HttpsError('already-exists', 'Segment taken.', { reason: 'extra-seat' });
+  }
   const otherDoc = members.docs.find((d) => d.id !== target && d.get('slot') === newSlot);
   const oldSeg = segmentFor(oldSlot, n, g.slots);
   const readOf = async (uid: string) => {

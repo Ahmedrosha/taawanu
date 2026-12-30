@@ -8,9 +8,9 @@ import {
   db, groupData, GroupDoc, groupRef, MemberDoc, memberRef, requireManager, requireString, requireUid,
   userDisplay, userGroupIndexRef,
 } from './common';
-import { adoptEmptySegment, openEmptySegments } from './cycles';
+import { adoptEmptySeat, adoptEmptySegment, openEmptySegments } from './cycles';
 import { notifyUsers } from './notify';
-import { pickCycle, segmentFor, segmentRange, slotForSegment, takenSegments } from './rotation';
+import { pickCycle, seatLimit, seatsOf, segmentFor, segmentRange, slotForSegment, takenSegments } from './rotation';
 import { parseSegment, ValidationError } from './validation';
 
 /** دومين التطبيق: الرابط بيفتح التطبيق مباشرة، أو صفحة تشرح وتوديك للمتجر. */
@@ -88,7 +88,9 @@ async function groupSummary(groupId: string, g: GroupDoc, forUid: string) {
   const alreadyMember = (await memberRef(groupId, forUid).get()).exists;
   // الأجزاء المحجوزة، عشان العضو الجديد يختار من الفاضي.
   const pick = pickCycle(g.status, g.currentCycle, false);
-  const slots = (await groupRef(groupId).collection('members').select('slot').get()).docs.map((d) => d.get('slot') as number);
+  // كل المقاعد المحجوزة (العضو اللي له أكتر من ورد ثابت بياخد مقاعده كلها).
+  const slots = (await groupRef(groupId).collection('members').select('slot', 'extraSlots').get()).docs
+    .flatMap((d) => seatsOf(d.data() as MemberDoc));
   const taken = takenSegments(slots, pick, g.slots);
   // ختمة شغالة: مقعد فاضي بس ورد الدورة دي مش متاح (متطوع خده أو قراه). اللي يختاره بيبدأ من الدورة الجاية.
   const busy: number[] = [];
@@ -116,6 +118,8 @@ async function groupSummary(groupId: string, g: GroupDoc, forUid: string) {
     pickCycle: pick,
     takenSegments: taken,
     busySegments: busy,
+    // أقصى عدد أوراد ثابتة العضو ياخدها (الأدمن بيحدده، والافتراضي ١).
+    maxSeats: seatLimit(g.maxSeats, g.wardQuarters),
   };
 }
 
@@ -149,16 +153,28 @@ function readSegment(raw: unknown, slots: number): number | null {
  * بيضيف المستخدم في الجزء اللي اختاره، أو في أول خانة فاضية لو ماختارش.
  * بيرجّع رقم الخانة.
  */
-async function addMember(groupId: string, uid: string, inviteCode: string | null, rawSegment: unknown): Promise<number> {
+async function addMember(
+  groupId: string, uid: string, inviteCode: string | null, rawSegment: unknown, rawExtra: unknown = undefined,
+): Promise<number> {
   const me = await userDisplay(uid);
   const gRef = groupRef(groupId);
+  let extraSlots: number[] = [];
   const slot = await db.runTransaction(async (tx) => {
+    extraSlots = [];
     const gSnap = await tx.get(gRef);
     const g = groupData(gSnap);
     const mSnap = await tx.get(memberRef(groupId, uid));
     if (mSnap.exists) return (mSnap.data() as MemberDoc).slot;
     if (!g.isOpen) throw new HttpsError('failed-precondition', 'Group is closed.');
     if (g.memberCount >= g.slots) throw new HttpsError('resource-exhausted', 'Group is full.');
+    // أوراد ثابتة زيادة مع الأساسي (لو الأدمن سامح بأكتر من ورد للعضو).
+    const extraSegs = Array.isArray(rawExtra)
+      ? [...new Set(rawExtra.map((x) => readSegment(x, g.slots)).filter((x): x is number => x !== null))]
+      : [];
+    if (extraSegs.length + 1 > seatLimit(g.maxSeats, g.wardQuarters)) {
+      throw new HttpsError('failed-precondition', 'Too many portions.', { limit: seatLimit(g.maxSeats, g.wardQuarters) });
+    }
+    if (g.memberCount + 1 + extraSegs.length > g.slots) throw new HttpsError('resource-exhausted', 'Not enough free portions.');
 
     if (inviteCode) {
       const iRef = db.collection('invites').doc(inviteCode);
@@ -168,30 +184,44 @@ async function addMember(groupId: string, uid: string, inviteCode: string | null
     }
 
     const members = await tx.get(gRef.collection('members'));
-    const taken = new Set(members.docs.map((d) => (d.data() as MemberDoc).slot));
+    const taken = new Set(members.docs.flatMap((d) => seatsOf(d.data() as MemberDoc)));
     const segment = readSegment(rawSegment, g.slots);
+    const pick = pickCycle(g.status, g.currentCycle, false);
     let free: number;
     if (segment !== null) {
-      free = slotForSegment(segment, pickCycle(g.status, g.currentCycle, false), g.slots);
+      free = slotForSegment(segment, pick, g.slots);
       if (taken.has(free)) throw new HttpsError('already-exists', 'Segment taken.');
     } else {
       free = 0;
       while (taken.has(free)) free++;
     }
+    taken.add(free);
+    for (const seg of extraSegs) {
+      const s = slotForSegment(seg, pick, g.slots);
+      if (taken.has(s)) {
+        if (s === free) continue;
+        throw new HttpsError('already-exists', 'Segment taken.');
+      }
+      taken.add(s);
+      extraSlots.push(s);
+    }
 
     const now = FieldValue.serverTimestamp();
     tx.set(memberRef(groupId, uid), {
       role: 'member', slot: free, joinedAt: now, name: me.name, points: 0, readCount: 0,
+      ...(extraSlots.length ? { extraSlots } : {}),
       ...(me.photoUrl ? { photoUrl: me.photoUrl } : {}),
     });
     tx.set(userGroupIndexRef(uid, groupId), {
       name: g.name, type: g.type, role: 'member', wardQuarters: g.wardQuarters, joinedAt: now,
     });
-    tx.update(gRef, { memberCount: g.memberCount + 1, hasFreeSlots: g.memberCount + 1 < g.slots });
+    const seats = 1 + extraSlots.length;
+    tx.update(gRef, { memberCount: g.memberCount + seats, hasFreeSlots: g.memberCount + seats < g.slots });
     return free;
   });
 
   await adoptEmptySegment(groupId, uid);
+  for (const s of extraSlots) await adoptEmptySeat(groupId, uid, s);
 
   const g = groupData(await gRef.get());
   const managers = await gRef.collection('members').where('role', 'in', ['admin', 'assistant']).get();
@@ -206,7 +236,7 @@ export const joinGroup = onCall(async (request) => {
   const uid = requireUid(request);
   const code = normalizeCode(request.data?.code);
   const inv = checkInvite((await db.collection('invites').doc(code).get()).data() as InviteDoc | undefined);
-  const slot = await addMember(inv.groupId, uid, code, request.data?.segment);
+  const slot = await addMember(inv.groupId, uid, code, request.data?.segment, request.data?.extraSegments);
   return { groupId: inv.groupId, slot };
 });
 
@@ -215,7 +245,7 @@ export const joinPublicGroup = onCall(async (request) => {
   const groupId = requireString(request.data?.groupId, 'groupId');
   const g = groupData(await groupRef(groupId).get());
   if (g.type !== 'public') throw new HttpsError('permission-denied', 'Private group: invite required.');
-  const slot = await addMember(groupId, uid, null, request.data?.segment);
+  const slot = await addMember(groupId, uid, null, request.data?.segment, request.data?.extraSegments);
   return { groupId, slot };
 });
 

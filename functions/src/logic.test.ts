@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { regularPoints } from './points';
-import { pickCycle, rangeLabel, segmentFor, segmentRange, slotForSegment, splitRange, takenSegments } from './rotation';
+import {
+  pickCycle, rangeLabel, seatCap, seatLimit, seatsOf, segmentFor, segmentRange, slotForSegment, splitRange, takenSegments,
+} from './rotation';
 import { CycleSettings, firstCycleEnd, nextBoundary, nextCycleEnd, rescheduledEnd } from './schedule';
 
 describe('التدوير', () => {
@@ -121,5 +123,39 @@ describe('تغيير المواعيد والدورة شغالة', () => {
     // بدأت الأحد ٨، ودلوقتي السبت ١٤ بالليل، والنهاية المحسوبة الأحد ١٥ الساعة ٤ (أقل من يوم)
     const end = rescheduledEnd(new Date('2026-11-08T02:00:00Z'), new Date('2026-11-14T20:00:00Z'), sunday);
     assert.equal(end.toISOString(), '2026-11-22T02:00:00.000Z');
+  });
+});
+
+describe('أكتر من ورد ثابت للعضو', () => {
+  test('السقف ٦ أجزاء على حسب حجم الورد', () => {
+    assert.equal(seatCap(8), 6); // جزء
+    assert.equal(seatCap(4), 12); // حزب
+    assert.equal(seatCap(16), 3); // جزءين
+    assert.equal(seatCap(1), 48); // ربع
+    assert.equal(seatCap(80), 1); // أكبر من ٦ أجزاء: ورد واحد
+  });
+  test('الافتراضي ورد واحد، وإعداد الأدمن جوه السقف', () => {
+    assert.equal(seatLimit(undefined, 8), 1);
+    assert.equal(seatLimit(3, 8), 3);
+    assert.equal(seatLimit(9, 8), 6);
+    assert.equal(seatLimit(0, 8), 1);
+    assert.equal(seatLimit('3', 8), 1);
+    assert.equal(seatLimit(12, 4), 12);
+  });
+  test('مقاعد العضو: الأساسي وبعده الإضافية من غير تكرار', () => {
+    assert.deepEqual(seatsOf({ slot: 4 }), [4]);
+    assert.deepEqual(seatsOf({ slot: 4, extraSlots: [10, 24] }), [4, 10, 24]);
+    assert.deepEqual(seatsOf({ slot: 4, extraSlots: [4, 10, 10] }), [4, 10]);
+    assert.deepEqual(seatsOf({ slot: 4, extraSlots: null }), [4]);
+  });
+  test('المقاعد الإضافية بتتحجز وبتتحرك مع الدورات زي الأساسي', () => {
+    const seats = seatsOf({ slot: 0, extraSlots: [10, 24] });
+    assert.deepEqual(takenSegments(seats, 1, 30), [0, 10, 24]);
+    assert.deepEqual(takenSegments(seats, 2, 30), [1, 11, 25]);
+  });
+  test('أوراد ورا بعض: الدورة الجاية بتعيد اللي اتقرا', () => {
+    const seats = seatsOf({ slot: 0, extraSlots: [1, 2] });
+    const now = takenSegments(seats, 1, 30), next = takenSegments(seats, 2, 30);
+    assert.deepEqual(next.filter((s) => now.includes(s)), [1, 2]);
   });
 });

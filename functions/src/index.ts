@@ -10,6 +10,7 @@ export {
   startKhatma, cycleTick, updateProgress, claimPortion, assignPortion, completePortion, recordProgress, updatePortionProgress,
   closeCyclePortions,
 } from './cycles';
+export { addSeat, dropSeat } from './seats';
 export { guardNewUser } from './authGuard';
 export { claimFcmToken, updateName } from './profile';
 export { sendGroupMessage } from './messages';
