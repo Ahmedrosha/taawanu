@@ -7,6 +7,10 @@ on:
       group_name:
         description: "اسم مجموعة الاختبار بالظبط"
         required: true
+      check_only:
+        description: "قراءة بس: الدورة الحالية وميعادها، من غير تعديل"
+        type: boolean
+        default: false
 
 jobs:
   advance:
@@ -27,4 +31,5 @@ jobs:
         env:
           NODE_PATH: ${{ runner.temp }}/ac/node_modules
           GROUP_NAME: ${{ inputs.group_name }}
+          CHECK: ${{ inputs.check_only }}
         run: node tools/advance_cycle.js

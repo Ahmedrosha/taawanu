@@ -16,6 +16,12 @@ const db = getFirestore();
   const seats = g.get('memberCount') ?? 0;
   if (seats > 6) throw new Error(`group has ${seats} seats taken: not a small test group; nothing changed`);
   const n = g.get('currentCycle');
+  if (process.env.CHECK === 'true') {
+    // قراءة بس: الدورة الحالية وميعاد نهايتها، ومتى بدأت.
+    const cur = (await g.ref.collection('cycles').doc(String(n)).get()).data() || {};
+    console.log(`::notice::current cycle: ${n} | started ${cur.startedAt?.toDate().toISOString()} | ends ${cur.endsAt?.toDate().toISOString()} | now ${new Date().toISOString()}`);
+    return;
+  }
   const now = Timestamp.fromMillis(Date.now() - 60 * 1000);
   const cRef = g.ref.collection('cycles').doc(String(n));
   const c = (await cRef.get()).data();
