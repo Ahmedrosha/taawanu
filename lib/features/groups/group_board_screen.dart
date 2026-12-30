@@ -265,7 +265,11 @@ class _ActiveCycle extends StatelessWidget {
               InfoBanner(text: t.khatmaCompleteBanner),
               const SizedBox(height: 10),
             ],
-            StreamBuilder<List<Portion>>(
+            // مهم: mineStream بيتسمع مرة واحدة بس، فالـ StreamBuilder بتاعه لازم يفضل في مكان ثابت
+            // فوق (مش جوه ويدجت بيتبدل شكله)، وإلا بيتعمل من جديد ويرمي "already listened".
+            StreamBuilder<Assignment?>(
+              stream: mineStream,
+              builder: (context, aSnap) => StreamBuilder<List<Portion>>(
               stream: portionsStream,
               builder: (context, pSnap) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,15 +280,12 @@ class _ActiveCycle extends StatelessWidget {
                     members: members,
                     me: me,
                     portions: pSnap.data ?? const [],
-                    card: (seats) => StreamBuilder<Assignment?>(
-                      stream: mineStream,
-                      builder: (context, aSnap) => _MyPortionCard(
-                        key: tourKeys.mine,
-                        group: group,
-                        assignment: aSnap.data,
-                        seats: seats,
-                        loading: !aSnap.hasData && aSnap.connectionState == ConnectionState.waiting,
-                      ),
+                    card: (seats) => _MyPortionCard(
+                      key: tourKeys.mine,
+                      group: group,
+                      assignment: aSnap.data,
+                      seats: seats,
+                      loading: !aSnap.hasData && aSnap.connectionState == ConnectionState.waiting,
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -311,6 +312,7 @@ class _ActiveCycle extends StatelessWidget {
                     },
                   ),
                 ],
+              ),
               ),
             ),
           ],
