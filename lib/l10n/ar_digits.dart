@@ -1873,6 +1873,12 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String seatPartlyRead(int n) => arDigits(_b.seatPartlyRead(n));
   @override
+  String get qiblaTabMap => _b.qiblaTabMap;
+  @override
+  String get qiblaTabCompass => _b.qiblaTabCompass;
+  @override
+  String get qiblaMapHint => _b.qiblaMapHint;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

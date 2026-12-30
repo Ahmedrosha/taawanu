@@ -40,6 +40,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Google Maps key for the qibla map: injected by the build (never committed).
+        manifestPlaceholders["MAPS_API_KEY"] = System.getenv("MAPS_ANDROID_KEY") ?: ""
     }
 
     signingConfigs {

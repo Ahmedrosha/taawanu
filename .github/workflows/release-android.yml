@@ -46,6 +46,13 @@ jobs:
             echo "keyPassword=$KEYSTORE_PASSWORD"
             echo "keyAlias=$KEY_ALIAS"
           } > android/key.properties
+      - name: Maps key (qibla map)
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          KEY=$(python3 tools/maps_key.py "Maps Android") || { echo "::error::Maps Android key is not available"; exit 1; }
+          echo "::add-mask::$KEY"
+          echo "MAPS_ANDROID_KEY=$KEY" >> "$GITHUB_ENV"
       - run: flutter pub get
       - run: flutter gen-l10n
       - name: Build app bundle

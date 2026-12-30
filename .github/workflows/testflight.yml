@@ -47,6 +47,14 @@ jobs:
           printf '%s\n' "$PRIVATE_KEY" > "$KEY_PATH"
           echo "KEY_PATH=$KEY_PATH" >> "$GITHUB_ENV"
 
+      - name: Maps key (qibla map)
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          KEY=$(python3 tools/maps_key.py "Maps iOS") || { echo "::error::Maps iOS key is not available"; exit 1; }
+          echo "::add-mask::$KEY"
+          /usr/libexec/PlistBuddy -c "Add :MapsApiKey string $KEY" ios/Runner/Info.plist
+
       - run: flutter pub get
       - run: flutter gen-l10n
 

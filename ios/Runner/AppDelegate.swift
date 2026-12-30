@@ -1,4 +1,5 @@
 import Flutter
+import GoogleMaps
 import UIKit
 import WidgetKit
 
@@ -8,6 +9,10 @@ import WidgetKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // مفتاح خرائط جوجل (خريطة القبلة): البناء بيحطه في Info.plist، مش محفوظ في الـrepo.
+    if let key = Bundle.main.object(forInfoDictionaryKey: "MapsApiKey") as? String, !key.isEmpty {
+      GMSServices.provideAPIKey(key)
+    }
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

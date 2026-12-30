@@ -2,15 +2,106 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../l10n/gen/app_localizations.dart';
 import '../../theme/app_colors.dart';
 import 'prayer_controller.dart';
 import 'prayer_times.dart';
 
-/// بوصلة القبلة: الدايرة بتلف مع الموبايل، والسهم بيشاور على الكعبة.
+/// اتجاه القبلة: خريطة قمر صناعي عليها خط ناحية الكعبة، وبوصلة.
 class QiblaScreen extends StatelessWidget {
   const QiblaScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(t.qiblaDirection, style: const TextStyle(fontWeight: FontWeight.w700)),
+          bottom: TabBar(tabs: [Tab(text: t.qiblaTabMap), Tab(text: t.qiblaTabCompass)]),
+        ),
+        // السحب في الخريطة بيحرّكها، فالتنقل بين التبويبين بالدوس بس.
+        body: const TabBarView(
+          physics: NeverScrollableScrollPhysics(),
+          children: [_QiblaMap(), _QiblaCompass()],
+        ),
+      ),
+    );
+  }
+}
+
+/// خريطة القبلة: المستخدم يحط العلامة على مكانه، والخط الأخضر بيمشي منها ناحية الكعبة.
+/// الحسبة على الموبايل، ومن غير إذن موقع دقيق: الخريطة بتفتح على المكان التقريبي المحفوظ.
+class _QiblaMap extends StatefulWidget {
+  const _QiblaMap();
+
+  @override
+  State<_QiblaMap> createState() => _QiblaMapState();
+}
+
+class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin {
+  late LatLng _center = LatLng(PrayerController.instance.lat, PrayerController.instance.lng);
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final t = AppLocalizations.of(context);
+    final bearing = qiblaBearing(_center.latitude, _center.longitude).round();
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        GoogleMap(
+          initialCameraPosition: CameraPosition(target: _center, zoom: 18),
+          mapType: MapType.hybrid,
+          tiltGesturesEnabled: false,
+          mapToolbarEnabled: false,
+          myLocationButtonEnabled: false,
+          onCameraMove: (p) => setState(() => _center = p.target),
+          polylines: {
+            Polyline(
+              polylineId: const PolylineId('qibla'),
+              points: [_center, const LatLng(kaabaLat, kaabaLng)],
+              // أقصر طريق على الكرة الأرضية: ده اتجاه القبلة الفعلي.
+              geodesic: true,
+              width: 6,
+              color: const Color(0xFF22C55E),
+            ),
+          },
+        ),
+        // العلامة في نص الخريطة = مكانك.
+        const IgnorePointer(
+          child: Icon(Icons.adjust, size: 34, color: Colors.white, shadows: [Shadow(blurRadius: 6, color: Colors.black)]),
+        ),
+        Positioned(
+          left: 12,
+          right: 12,
+          top: 12,
+          child: IgnorePointer(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(14)),
+              child: Text(
+                '${t.qiblaMapHint}\n${t.qiblaBearing(bearing)}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.5),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// بوصلة القبلة: الدايرة بتلف مع الموبايل، والسهم بيشاور على الكعبة.
+class _QiblaCompass extends StatelessWidget {
+  const _QiblaCompass();
 
   @override
   Widget build(BuildContext context) {
@@ -19,9 +110,7 @@ class QiblaScreen extends StatelessWidget {
     final qibla = qiblaBearing(c.lat, c.lng);
     final km = distanceToKaabaKm(c.lat, c.lng).round();
     final events = FlutterCompass.events;
-    return Scaffold(
-      appBar: AppBar(title: Text(t.qiblaDirection, style: const TextStyle(fontWeight: FontWeight.w700))),
-      body: events == null
+    return events == null
           ? _Message(text: t.noCompass(qibla.round()))
           : StreamBuilder<CompassEvent>(
               stream: events,
@@ -70,8 +159,7 @@ class QiblaScreen extends StatelessWidget {
                   ),
                 );
               },
-            ),
-    );
+            );
   }
 }
 
