@@ -21,6 +21,34 @@ Future<bool> changePortionFlow(
   final messenger = ScaffoldMessenger.of(context);
   final svc = GroupsService.instance;
   try {
+    // أكتر من ورد ثابت: نسأل الأول يزوّده كورد جديد ولا يبدّله مكان أنهي ورد،
+    // عشان التبديل ما يلمسش ورد تاني (وقرايته) من غير قصد.
+    final n = group.isActive ? group.currentCycle : 1;
+    final primarySeg = currentSegment(group, member);
+    final extraSegs = [for (final s in member.extraSlots) segmentForSlot(s, n, group.slots)]..sort();
+    if (segment == primarySeg || extraSegs.contains(segment)) return false;
+    if (extraSegs.isNotEmpty || group.seatLimit > 1) {
+      final cycle = group.isActive ? await svc.cycle(group.id, group.currentCycle).first : null;
+      if (!context.mounted) return false;
+      final choice = await _askWhichSeat(
+        context,
+        group: group,
+        member: member,
+        segment: segment,
+        seats: [primarySeg, ...extraSegs]..sort(),
+        state: {for (final s in cycle?.segments ?? const <Segment>[]) s.seg: s},
+      );
+      if (choice == null) return false;
+      if (choice != primarySeg) {
+        // ورد جديد (choice = -1) أو بدل ورد إضافي: باقي أوراده زي ما هي.
+        final uid = member.uid == svc.uid ? null : member.uid;
+        final now = await svc.addSeat(group.id, segment, memberUid: uid, replace: choice < 0 ? null : choice);
+        messenger.showSnackBar(SnackBar(
+          content: Text(!now ? t.seatAddedLater : (choice < 0 ? t.seatAdded : t.portionChanged)),
+        ));
+        return true;
+      }
+    }
     final out = await svc.moveMember(group.id, member.uid, segment);
     if (out.needsConfirm) {
       if (!context.mounted) return false;
@@ -34,7 +62,9 @@ Future<bool> changePortionFlow(
     messenger.showSnackBar(SnackBar(
       content: Text(switch (e.code) {
         'already-exists' => t.segmentTakenError,
-        'failed-precondition' => t.alreadyStartedError,
+        'failed-precondition' => (e.details is Map && (e.details as Map)['limit'] != null)
+            ? t.seatsLimitReached(((e.details as Map)['limit'] as num).toInt())
+            : t.alreadyStartedError,
         _ => t.actionFailed,
       }),
     ));
@@ -42,6 +72,64 @@ Future<bool> changePortionFlow(
     messenger.showSnackBar(SnackBar(content: Text(t.actionFailed)));
   }
   return false;
+}
+
+/// عضو عنده أكتر من ورد (أو المجموعة بتسمح بكده): الورد الجديد يتزوّد ولا يتبدّل مكان أنهي ورد؟
+/// بيرجّع -1 = ورد ثابت جديد، أو الجزء اللي هيتبدّل، أو null لو لغى.
+Future<int?> _askWhichSeat(
+  BuildContext context, {
+  required Group group,
+  required Member member,
+  required int segment,
+  required List<int> seats,
+  required Map<int, Segment> state,
+}) {
+  final t = AppLocalizations.of(context);
+  String label(int s) => segmentLabel(t, s, group.wardQuarters);
+  String status(int s) {
+    final st = state[s];
+    if (st == null || st.uid != member.uid) return t.seatNotRead;
+    if (st.status == 'done' || st.status == 'late_done') return t.seatRead;
+    final read = st.read ?? 0;
+    return read > 0 ? t.seatPartlyRead(read) : t.seatNotRead;
+  }
+
+  return showModalBottomSheet<int>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (c) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.seatChoiceTitle(member.name, label(segment)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            if (seats.length < group.seatLimit)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.add_circle_outline, color: AppColors.accent),
+                title: Text(t.seatChoiceAdd, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(t.seatsCount(seats.length + 1, group.seatLimit), style: const TextStyle(fontSize: 12)),
+                onTap: () => Navigator.pop(c, -1),
+              ),
+            for (final s in seats)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: Icon(Icons.swap_horiz, color: AppColors.textMuted),
+                title: Text(t.seatChoiceReplace(label(s)), style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(status(s), style: const TextStyle(fontSize: 12)),
+                onTap: () => Navigator.pop(c, s),
+              ),
+            const SizedBox(height: 4),
+            Text(t.seatChoiceNote, style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.6)),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 Future<bool> _confirmMove(

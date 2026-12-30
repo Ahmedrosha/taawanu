@@ -294,8 +294,13 @@ class GroupsService with WidgetsBindingObserver {
       }))['groupId'] as String;
 
   /// ورد ثابت كمان للعضو (أو لعضو تاني لو اللي بينادي أدمن أو مساعد). بيرجّع true لو ورد الدورة دي اتسلّم له.
-  Future<bool> addSeat(String groupId, int segment, {String? memberUid}) async =>
-      (await _call('addSeat', {'groupId': groupId, 'segment': segment, if (memberUid != null) 'uid': memberUid}))['startsNow'] == true;
+  /// [replace]: ورد إضافي من أوراده يتبدّل بالجديد بدل ما يتزوّد عليه.
+  Future<bool> addSeat(String groupId, int segment, {String? memberUid, int? replace}) async => (await _call('addSeat', {
+        'groupId': groupId,
+        'segment': segment,
+        if (memberUid != null) 'uid': memberUid,
+        if (replace != null) 'replace': replace,
+      }))['startsNow'] == true;
 
   /// يسيب ورد من أوراده الثابتة ويحتفظ بالباقي.
   Future<void> dropSeat(String groupId, int segment, {String? memberUid}) =>

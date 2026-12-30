@@ -265,22 +265,28 @@ class _ActiveCycle extends StatelessWidget {
               InfoBanner(text: t.khatmaCompleteBanner),
               const SizedBox(height: 10),
             ],
-            StreamBuilder<Assignment?>(
-              stream: mineStream,
-              builder: (context, aSnap) => _MyPortionCard(
-                key: tourKeys.mine,
-                group: group,
-                assignment: aSnap.data,
-                loading: !aSnap.hasData && aSnap.connectionState == ConnectionState.waiting,
-              ),
-            ),
             StreamBuilder<List<Portion>>(
               stream: portionsStream,
               builder: (context, pSnap) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // أوراده الثابتة التانية (لو له أكتر من ورد)، وزرار إدارتها.
-                  _MySeats(group: group, members: members, me: me, portions: pSnap.data ?? const []),
+                  // كارت "وردك" فيه كل أوراده الثابتة (لو له أكتر من ورد)، وتحته زرار إدارتها.
+                  _MySeats(
+                    group: group,
+                    members: members,
+                    me: me,
+                    portions: pSnap.data ?? const [],
+                    card: (seats) => StreamBuilder<Assignment?>(
+                      stream: mineStream,
+                      builder: (context, aSnap) => _MyPortionCard(
+                        key: tourKeys.mine,
+                        group: group,
+                        assignment: aSnap.data,
+                        seats: seats,
+                        loading: !aSnap.hasData && aSnap.connectionState == ConnectionState.waiting,
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 16),
                   if (cycle != null)
                     KeyedSubtree(
@@ -315,25 +321,78 @@ class _ActiveCycle extends StatelessWidget {
 }
 
 class _MyPortionCard extends StatelessWidget {
-  const _MyPortionCard({super.key, required this.group, required this.assignment, required this.loading});
+  const _MyPortionCard({super.key, required this.group, required this.assignment, required this.loading, this.seats = const []});
 
   final Group group;
   final Assignment? assignment;
   final bool loading;
+
+  /// أوراده الثابتة التانية في الدورة دي: بتتعرض في نفس الكارت تحت الأساسي.
+  final List<Portion> seats;
+
+  /// ورد ثابت إضافي جوه الكارت، بنفس شكل الأساسي.
+  List<Widget> _seat(BuildContext context, AppLocalizations t, Portion p) {
+    final read = p.isDone ? p.quarterCount : p.quartersRead;
+    return [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              rangeLabel(t, p.fromQuarter, p.toQuarter),
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
+            ),
+          ),
+          if (p.isDone) StatusPill(label: t.portionDone, color: AppColors.statusDone),
+        ],
+      ),
+      RangeAyahsText(from: p.fromQuarter, to: p.toQuarter),
+      const SizedBox(height: 12),
+      ProgressLine(value: p.quarterCount == 0 ? 0 : read / p.quarterCount),
+      const SizedBox(height: 6),
+      Text(t.quartersProgress(read, p.quarterCount), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+      const SizedBox(height: 10),
+      if (p.isDone)
+        OutlinedButton.icon(
+          onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text(t.open),
+        )
+      else
+        FilledButton.icon(
+          onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
+          icon: const Icon(Icons.menu_book_outlined),
+          label: Text(read > 0 ? t.continueReading : t.readNow),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
     final a = assignment;
     if (loading) return const AppCard(child: Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator())));
-    if (a == null) {
+    if (a == null && seats.isEmpty) {
       return AppCard(child: Text(t.noPortionThisCycle, style: TextStyle(color: AppColors.textMuted)));
+    }
+    final others = [
+      for (final p in seats) ...[
+        const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1)),
+        ..._seat(context, t, p),
+      ],
+    ];
+    if (a == null) {
+      return AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [Text(t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)), ...others.skip(1)],
+        ),
+      );
     }
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(t.yourPortion, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Text(seats.isEmpty ? t.yourPortion : t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -375,6 +434,7 @@ class _MyPortionCard extends StatelessWidget {
               label: Text(t.open),
             ),
           ],
+          ...others,
         ],
       ),
     );
@@ -1004,7 +1064,10 @@ class _DonePortionsState extends State<_DonePortions> {
 
 /// أوراد العضو الثابتة التانية في الدورة دي (غير ورده الأساسي)، وزرار "أورادي الثابتة" لو المجموعة بتسمح بأكتر من ورد.
 class _MySeats extends StatefulWidget {
-  const _MySeats({required this.group, required this.members, required this.me, required this.portions});
+  const _MySeats({required this.group, required this.members, required this.me, required this.portions, required this.card});
+
+  /// كارت "وردك"، وجواه أوراده الثابتة التانية في الدورة دي.
+  final Widget Function(List<Portion> seats) card;
 
   final Group group;
   final List<Member> members;
@@ -1025,9 +1088,9 @@ class _MySeatsState extends State<_MySeats> {
     final t = AppLocalizations.of(context);
     final group = widget.group, me = widget.me;
     final uid = GroupsService.instance.uid;
-    if (me == null) return const SizedBox.shrink();
+    if (me == null) return widget.card(const []);
     final manage = group.seatLimit > 1 || me.extraSlots.isNotEmpty;
-    if (!manage) return const SizedBox.shrink();
+    if (!manage) return widget.card(const []);
     return StreamBuilder<List<Portion>>(
       stream: _done,
       builder: (context, dSnap) {
@@ -1038,12 +1101,7 @@ class _MySeatsState extends State<_MySeats> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (mine.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(t.myOtherSeats, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
-              const SizedBox(height: 8),
-              for (final p in mine) _PortionTile(group: group, p: p, members: widget.members, me: me, seat: true),
-            ],
+            widget.card(mine),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(

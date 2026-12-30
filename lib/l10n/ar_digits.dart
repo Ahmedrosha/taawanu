@@ -1859,6 +1859,20 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get seatAddedLater => _b.seatAddedLater;
   @override
+  String seatChoiceTitle(String name, String label) => arDigits(_b.seatChoiceTitle(name, label));
+  @override
+  String get seatChoiceAdd => _b.seatChoiceAdd;
+  @override
+  String seatChoiceReplace(String label) => arDigits(_b.seatChoiceReplace(label));
+  @override
+  String get seatChoiceNote => _b.seatChoiceNote;
+  @override
+  String get seatNotRead => _b.seatNotRead;
+  @override
+  String get seatRead => _b.seatRead;
+  @override
+  String seatPartlyRead(int n) => arDigits(_b.seatPartlyRead(n));
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;
