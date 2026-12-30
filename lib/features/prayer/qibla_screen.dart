@@ -70,6 +70,7 @@ class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin
     if (_locating) return;
     final t = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
     void say(String m) {
       if (ask) messenger.showSnackBar(SnackBar(content: Text(m)));
     }
@@ -84,7 +85,7 @@ class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin
       // معاه إذن تقريبي بس: نطلب الدقيق (أندرويد بيعرض الاختيار تاني، وآيفون بيدّيه للمرة دي).
       if (await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced) {
         if (!ask) return;
-        if (Theme.of(context).platform == TargetPlatform.iOS) {
+        if (ios) {
           await Geolocator.requestTemporaryFullAccuracy(purposeKey: 'QiblaMap');
         } else {
           await Geolocator.requestPermission();
