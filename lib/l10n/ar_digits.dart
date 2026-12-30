@@ -1799,6 +1799,66 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String segmentBusyHint(String next) => arDigits(_b.segmentBusyHint(next));
   @override
+  String get listSeparator => _b.listSeparator;
+  @override
+  String get chooseSeatsTitle => _b.chooseSeatsTitle;
+  @override
+  String chooseSeatsBody(int max) => arDigits(_b.chooseSeatsBody(max));
+  @override
+  String seatsCount(int n, int max) => arDigits(_b.seatsCount(n, max));
+  @override
+  String seatsLimitReached(int max) => arDigits(_b.seatsLimitReached(max));
+  @override
+  String seatsConfirm(int n) => arDigits(_b.seatsConfirm(n));
+  @override
+  String seatsRepeatWarning(String names) => arDigits(_b.seatsRepeatWarning(names));
+  @override
+  String get seatsLaterNote => _b.seatsLaterNote;
+  @override
+  String pickYourWards(int max) => arDigits(_b.pickYourWards(max));
+  @override
+  String get maxSeatsLabel => _b.maxSeatsLabel;
+  @override
+  String get maxSeatsOne => _b.maxSeatsOne;
+  @override
+  String maxSeatsN(int n, String size) => arDigits(_b.maxSeatsN(n, size));
+  @override
+  String get maxSeatsNote => _b.maxSeatsNote;
+  @override
+  String sizeJuz(int n) => arDigits(_b.sizeJuz(n));
+  @override
+  String sizeHizb(int n) => arDigits(_b.sizeHizb(n));
+  @override
+  String sizeQuarters(int n) => arDigits(_b.sizeQuarters(n));
+  @override
+  String get mySeatsTitle => _b.mySeatsTitle;
+  @override
+  String get memberSeats => _b.memberSeats;
+  @override
+  String memberSeatsTitle(String name) => arDigits(_b.memberSeatsTitle(name));
+  @override
+  String get myOtherSeats => _b.myOtherSeats;
+  @override
+  String seatNextCycle(String label) => arDigits(_b.seatNextCycle(label));
+  @override
+  String get seatDrop => _b.seatDrop;
+  @override
+  String seatDropTitle(String label) => arDigits(_b.seatDropTitle(label));
+  @override
+  String get seatDropBody => _b.seatDropBody;
+  @override
+  String get seatDropped => _b.seatDropped;
+  @override
+  String get seatDropNote => _b.seatDropNote;
+  @override
+  String get seatAdd => _b.seatAdd;
+  @override
+  String get seatAddNote => _b.seatAddNote;
+  @override
+  String get seatAdded => _b.seatAdded;
+  @override
+  String get seatAddedLater => _b.seatAddedLater;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

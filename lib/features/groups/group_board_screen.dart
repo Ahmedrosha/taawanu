@@ -23,6 +23,7 @@ import 'group_summary_report.dart';
 import '../../widgets/tour.dart';
 import '../../widgets/tour_texts.dart';
 import '../../widgets/ui.dart';
+import 'seats_sheet.dart';
 import '../../widgets/digits.dart';
 import '../../widgets/pending_sync_note.dart';
 
@@ -273,12 +274,14 @@ class _ActiveCycle extends StatelessWidget {
                 loading: !aSnap.hasData && aSnap.connectionState == ConnectionState.waiting,
               ),
             ),
-            const SizedBox(height: 16),
             StreamBuilder<List<Portion>>(
               stream: portionsStream,
               builder: (context, pSnap) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // أوراده الثابتة التانية (لو له أكتر من ورد)، وزرار إدارتها.
+                  _MySeats(group: group, members: members, me: me, portions: pSnap.data ?? const []),
+                  const SizedBox(height: 16),
                   if (cycle != null)
                     KeyedSubtree(
                       key: tourKeys.map,
@@ -290,7 +293,10 @@ class _ActiveCycle extends StatelessWidget {
                     key: ValueKey(group.currentCycle),
                     group: group,
                     builder: (done) {
-                      final portions = [...?pSnap.data, ...done]..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter));
+                      // أوراد المقاعد الثابتة في دورتها مش أوراد إضافية: بتاعت صاحبها بتبان تحت ورده، والباقي على الخريطة.
+                      bool ownSeat(Portion p) => p.isSeat && p.cycle == group.currentCycle && !p.late && !p.isOpen;
+                      final portions = [...?pSnap.data, ...done].where((p) => !ownSeat(p)).toList()
+                        ..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter));
                       if (portions.isEmpty) return const SizedBox.shrink();
                       return Padding(
                         padding: const EdgeInsets.only(top: 20),
@@ -996,6 +1002,63 @@ class _DonePortionsState extends State<_DonePortions> {
       );
 }
 
+/// أوراد العضو الثابتة التانية في الدورة دي (غير ورده الأساسي)، وزرار "أورادي الثابتة" لو المجموعة بتسمح بأكتر من ورد.
+class _MySeats extends StatefulWidget {
+  const _MySeats({required this.group, required this.members, required this.me, required this.portions});
+
+  final Group group;
+  final List<Member> members;
+  final Member? me;
+  final List<Portion> portions;
+
+  @override
+  State<_MySeats> createState() => _MySeatsState();
+}
+
+class _MySeatsState extends State<_MySeats> {
+  // أوراد المقاعد اللي خلصت في الدورة دي (مش جاية مع الأوراد المفتوحة).
+  late final Stream<List<Portion>> _done =
+      GroupsService.instance.donePortions(widget.group.id, widget.group.currentCycle);
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    final group = widget.group, me = widget.me;
+    final uid = GroupsService.instance.uid;
+    if (me == null) return const SizedBox.shrink();
+    final manage = group.seatLimit > 1 || me.extraSlots.isNotEmpty;
+    if (!manage) return const SizedBox.shrink();
+    return StreamBuilder<List<Portion>>(
+      stream: _done,
+      builder: (context, dSnap) {
+        final mine = [...widget.portions, ...?dSnap.data]
+            .where((p) => p.isSeat && p.cycle == group.currentCycle && p.assignee == uid)
+            .toList()
+          ..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (mine.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Text(t.myOtherSeats, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+              const SizedBox(height: 8),
+              for (final p in mine) _PortionTile(group: group, p: p, members: widget.members, me: me, seat: true),
+            ],
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => showSeatsSheet(context, group: group, member: me, members: widget.members, self: true),
+                icon: const Icon(Icons.tune, size: 18),
+                label: Text(t.mySeatsTitle),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 /// كارت ورد إضافي (في اللوحة وفي صفحة الدورات اللي فاتت).
 class _PortionTile extends StatelessWidget {
   const _PortionTile({
@@ -1005,7 +1068,11 @@ class _PortionTile extends StatelessWidget {
     required this.me,
     this.locked = false,
     this.claimBlocked = false,
+    this.seat = false,
   });
+
+  /// ورد مقعد ثابت بتاع العضو (تحت ورده الأساسي): من غير "مع فلان" وقايمة الأدمن.
+  final bool seat;
 
   /// العضو وصل لحد التطوع: زرار "خد" مقفول.
   final bool claimBlocked;
@@ -1055,7 +1122,7 @@ class _PortionTile extends StatelessWidget {
                         [
                           t.cycleN(p.cycle),
                           if (p.isDone) t.portionDone else if (p.isOpen) t.statusOpen,
-                          if (p.assignee != null) t.assignedTo(names[p.assignee] ?? '—'),
+                          if (p.assignee != null && !seat) t.assignedTo(names[p.assignee] ?? '—'),
                           if (p.recordedBy != null) t.recordedByAdminNote,
                           if (p.isOpen && claimBlocked) t.claimLimitReached,
                         ].join(' · '),
@@ -1077,7 +1144,7 @@ class _PortionTile extends StatelessWidget {
                     onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
                     child: Text(p.isDone ? t.open : (p.quartersRead > 0 ? t.continueReading : t.readNow)),
                   ),
-                if ((me?.isManager ?? false) && !(p.isDone && locked))
+                if ((me?.isManager ?? false) && !(p.isDone && locked) && !seat)
                   IconButton(
                     tooltip: t.assignToMember,
                     icon: const Icon(Icons.more_vert),
@@ -1459,6 +1526,9 @@ class _MembersList extends StatelessWidget {
               subtitle: Text(
                 [
                   segmentLabel(t, currentSegment(group, members[i]), group.wardQuarters),
+                  // أوراده الثابتة التانية.
+                  for (final s in members[i].extraSlots)
+                    segmentLabel(t, segmentForSlot(s, group.isActive ? group.currentCycle : 1, group.slots), group.wardQuarters),
                   // التغيير هيتطبّق من الدورة الجاية.
                   if (group.isActive && members[i].nowSegCycle == group.currentCycle)
                     t.fromNextCycle(segmentLabel(t, segmentForSlot(members[i].slot, group.currentCycle + 1, group.slots), group.wardQuarters)),
@@ -1478,7 +1548,10 @@ class _MembersList extends StatelessWidget {
 
   /// المدير يقدر يغيّر جزء أي حد (حتى نفسه والأدمن)، والأدوار حسب _canManage.
   // العضو يقدر يفتح اسمه عشان يغيّر ورده قبل بداية الختمة بس.
-  bool _canOpen(Member target) => (me?.isManager ?? false) || _canManage(target) || (target.uid == me?.uid && !group.isActive);
+  bool _canOpen(Member target) =>
+      (me?.isManager ?? false) ||
+      _canManage(target) ||
+      (target.uid == me?.uid && (!group.isActive || group.seatLimit > 1 || target.extraSlots.isNotEmpty));
 
   bool _canManage(Member target) {
     final m = me;
@@ -1511,6 +1584,13 @@ class _MembersList extends StatelessWidget {
               title: Text((me?.isManager ?? false) ? t.changePortion : t.changeMyPortion),
               onTap: () => Navigator.pop(context, 'move'),
             ),
+            // أكتر من ورد ثابت: العضو لنفسه، والأدمن والمساعد لأي عضو.
+            if ((group.seatLimit > 1 || target.extraSlots.isNotEmpty) && ((me?.isManager ?? false) || target.uid == me?.uid))
+              ListTile(
+                leading: const Icon(Icons.tune),
+                title: Text(target.uid == me?.uid ? t.mySeatsTitle : t.memberSeats),
+                onTap: () => Navigator.pop(context, 'seats'),
+              ),
             if (canManage && isAdmin && target.role == 'member')
               ListTile(leading: const Icon(Icons.shield_outlined), title: Text(t.makeAssistant), onTap: () => Navigator.pop(context, 'assistant')),
             if (canManage && isAdmin && target.role == 'assistant')
@@ -1535,6 +1615,8 @@ class _MembersList extends StatelessWidget {
         await showRecordProgress(context, group: group, memberUid: target.uid, memberName: target.name);
       case 'move':
         await _move(context, target);
+      case 'seats':
+        await showSeatsSheet(context, group: group, member: target, members: members, self: target.uid == me?.uid);
       case 'rename':
         final name = await showNameDialog(
           context,
@@ -1570,7 +1652,13 @@ extension on _MembersList {
       return;
     }
     // الأرقام = ورد كل عضو في الدورة الحالية (أو الأولى قبل البداية).
-    final holders = {for (final m in members) currentSegment(group, m): m.name};
+    final n = group.isActive ? group.currentCycle : 1;
+    final holders = {
+      // المقاعد الثابتة الإضافية محجوزة برضه (النقل مش بيمشي عليها).
+      for (final m in members)
+        for (final s in m.extraSlots) segmentForSlot(s, n, group.slots): m.name,
+      for (final m in members) currentSegment(group, m): m.name,
+    };
     final seg = await showSegmentPicker(
       context,
       wardQuarters: group.wardQuarters,
