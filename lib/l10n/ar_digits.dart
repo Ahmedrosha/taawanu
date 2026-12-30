@@ -1879,6 +1879,10 @@ class ArDigitsLocalizations extends AppLocalizations {
   @override
   String get qiblaMapHint => _b.qiblaMapHint;
   @override
+  String get qiblaMyLocation => _b.qiblaMyLocation;
+  @override
+  String get qiblaMapApprox => _b.qiblaMapApprox;
+  @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override
   String get groupGone => _b.groupGone;

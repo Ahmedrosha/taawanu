@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_compass/flutter_compass.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../l10n/gen/app_localizations.dart';
@@ -44,9 +45,63 @@ class _QiblaMap extends StatefulWidget {
 
 class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin {
   late LatLng _center = LatLng(PrayerController.instance.lat, PrayerController.instance.lng);
+  GoogleMapController? _map;
+  bool _locating = false;
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    // لو الإذن الدقيق موجود من قبل، نروح لمكانه على طول من غير ما نسأله.
+    _locate(ask: false);
+  }
+
+  @override
+  void dispose() {
+    _map?.dispose();
+    super.dispose();
+  }
+
+  /// يحط العلامة على مكانه بالظبط (GPS). الموقع بيتستخدم هنا بس وما بيتحفظش ولا بيتبعت.
+  /// [ask] = false: من غير أي طلب إذن ولا رسايل (عند فتح الشاشة).
+  Future<void> _locate({required bool ask}) async {
+    if (_locating) return;
+    final t = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    void say(String m) {
+      if (ask) messenger.showSnackBar(SnackBar(content: Text(m)));
+    }
+
+    setState(() => _locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) return say(t.locationServiceOff);
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied && ask) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied) return say(t.locationDenied);
+      if (perm == LocationPermission.deniedForever) return say(t.locationDeniedForever);
+      // معاه إذن تقريبي بس: نطلب الدقيق (أندرويد بيعرض الاختيار تاني، وآيفون بيدّيه للمرة دي).
+      if (await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced) {
+        if (!ask) return;
+        if (Theme.of(context).platform == TargetPlatform.iOS) {
+          await Geolocator.requestTemporaryFullAccuracy(purposeKey: 'QiblaMap');
+        } else {
+          await Geolocator.requestPermission();
+        }
+        if (await Geolocator.getLocationAccuracy() == LocationAccuracyStatus.reduced) say(t.qiblaMapApprox);
+      }
+      final pos = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(accuracy: LocationAccuracy.best, timeLimit: Duration(seconds: 20)),
+      );
+      await _map?.animateCamera(CameraUpdate.newLatLngZoom(LatLng(pos.latitude, pos.longitude), 19));
+    } catch (e) {
+      debugPrint('qibla map locate failed: $e');
+      say(t.locationFailed);
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,6 +117,7 @@ class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin
           tiltGesturesEnabled: false,
           mapToolbarEnabled: false,
           myLocationButtonEnabled: false,
+          onMapCreated: (c) => _map = c,
           onCameraMove: (p) => setState(() => _center = p.target),
           polylines: {
             Polyline(
@@ -77,6 +133,18 @@ class _QiblaMapState extends State<_QiblaMap> with AutomaticKeepAliveClientMixin
         // العلامة في نص الخريطة = مكانك.
         const IgnorePointer(
           child: Icon(Icons.adjust, size: 34, color: Colors.white, shadows: [Shadow(blurRadius: 6, color: Colors.black)]),
+        ),
+        PositionedDirectional(
+          end: 14,
+          bottom: 24,
+          child: FloatingActionButton(
+            heroTag: 'qiblaLocate',
+            tooltip: t.qiblaMyLocation,
+            onPressed: _locating ? null : () => _locate(ask: true),
+            child: _locating
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5))
+                : const Icon(Icons.my_location),
+          ),
         ),
         Positioned(
           left: 12,

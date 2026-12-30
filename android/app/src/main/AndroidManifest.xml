@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- موقع تقريبي لمواقيت الصلاة والقبلة؛ بيفضل على الجهاز. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- موقع دقيق لزرار "مكاني" في خريطة القبلة بس (بيفضل على الجهاز). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!-- تنبيهات مواقيت الصلاة المجدولة: بترجع تتجدول بعد إعادة تشغيل الموبايل. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- التلاوة الصوتية والتفاسير بتتحمّل من النت. -->

@@ -6,6 +6,11 @@
 	<string>تعاونوا بيستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة، والموقع بيفضل على موبايلك. Taawanu uses your location to calculate prayer times and the Qibla direction; it stays on your phone.</string>
 	<key>NSLocationAlwaysUsageDescription</key>
 	<string>تعاونوا بيستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة، والموقع بيفضل على موبايلك. Taawanu uses your location to calculate prayer times and the Qibla direction; it stays on your phone.</string>
+	<key>NSLocationTemporaryUsageDescriptionDictionary</key>
+	<dict>
+		<key>QiblaMap</key>
+		<string>عشان نحط العلامة على مكانك بالظبط في خريطة القبلة. To place the mark exactly on your spot on the qibla map.</string>
+	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>تعاونوا بيستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة، والموقع بيفضل على موبايلك. Taawanu uses your location to calculate prayer times and the Qibla direction; it stays on your phone.</string>
 	<key>CFBundleURLTypes</key>
