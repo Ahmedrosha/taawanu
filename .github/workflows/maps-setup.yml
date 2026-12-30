@@ -1,0 +1,52 @@
+name: Maps setup
+
+# Enables the Maps SDKs and creates two restricted API keys in the Firebase project.
+# Prints statuses only: never key strings or fingerprints (public repo, public logs).
+on:
+  workflow_dispatch:
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Service account
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" --quiet 2>/dev/null
+          gcloud config set project taawanu-4ca70 --quiet 2>/dev/null
+      - name: Enable APIs
+        run: |
+          for s in apikeys.googleapis.com maps-android-backend.googleapis.com maps-ios-backend.googleapis.com; do
+            if gcloud services enable "$s" --quiet >/dev/null 2>err.txt; then echo "enabled: $s"; else echo "::error::enable failed: $s: $(grep -o 'PERMISSION_DENIED\|[A-Z_]*_DISABLED\|billing[^.]*' err.txt | head -1)"; fi
+          done
+      - name: Android fingerprints from Firebase
+        run: |
+          TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+          curl -s -H "Authorization: Bearer $TOKEN" \
+            "https://firebase.googleapis.com/v1beta1/projects/taawanu-4ca70/androidApps/1:880661928235:android:d65c206996abb276208d6e/sha" > sha.json
+          python3 - <<'PY'
+          import json
+          d = json.load(open('sha.json'))
+          hs = [c['shaHash'] for c in d.get('certificates', []) if c.get('certType') == 'SHA_1']
+          open('sha1.txt', 'w').write('\n'.join(hs))
+          print('SHA-1 fingerprints registered in Firebase:', len(hs), '| error:', d.get('error', {}).get('status'))
+          PY
+      - name: Create keys
+        run: |
+          have() { gcloud services api-keys list --format='value(displayName)' 2>/dev/null | grep -qx "$1"; }
+          if have "Maps Android"; then echo "exists: Maps Android"; else
+            [ -s sha1.txt ] || { echo "::error::no SHA-1 fingerprint to restrict the Android key"; exit 1; }
+            args=""
+            while read -r h; do [ -n "$h" ] && args="$args --allowed-application=sha1_fingerprint=$h,package_name=com.taawanu.taawanu"; done < sha1.txt
+            if gcloud services api-keys create --display-name="Maps Android" $args \
+                 --api-target=service=maps-android-backend.googleapis.com --quiet >/dev/null 2>err.txt
+            then echo "created: Maps Android"; else echo "::error::create failed (Android): $(grep -o 'PERMISSION_DENIED\|INVALID_ARGUMENT\|[A-Z_]*_DISABLED' err.txt | head -1)"; fi
+          fi
+          if have "Maps iOS"; then echo "exists: Maps iOS"; else
+            if gcloud services api-keys create --display-name="Maps iOS" --allowed-bundle-ids=com.taawanu.taawanu \
+                 --api-target=service=maps-ios-backend.googleapis.com --quiet >/dev/null 2>err.txt
+            then echo "created: Maps iOS"; else echo "::error::create failed (iOS): $(grep -o 'PERMISSION_DENIED\|INVALID_ARGUMENT\|[A-Z_]*_DISABLED' err.txt | head -1)"; fi
+          fi
+          echo "keys named Maps*: $(gcloud services api-keys list --format='value(displayName)' 2>/dev/null | grep -c '^Maps ')"
