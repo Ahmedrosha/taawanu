@@ -297,6 +297,9 @@ class Portion {
   bool get isOpen => status == 'open';
   bool get isDone => status == 'done';
 
+  /// ورد متأخر واقف لحد ما الأدمن يقرر فيه (إعداد "اسألني كل مرة").
+  bool get isPending => status == 'pending';
+
   /// نفس الورد بقراءة اتسجلت على الموبايل ولسه ما اتبعتتش (من غير نت).
   Portion withRead(int q) => Portion(
         id: id,

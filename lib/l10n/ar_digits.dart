@@ -1893,6 +1893,24 @@ class RemoteLocalizations extends AppLocalizations {
   @override
   String get qiblaMapApprox => _r('qiblaMapApprox', _b.qiblaMapApprox);
   @override
+  String get wardRead => _r('wardRead', _b.wardRead);
+  @override
+  String get wardContinue => _r('wardContinue', _b.wardContinue);
+  @override
+  String get wardFinish => _r('wardFinish', _b.wardFinish);
+  @override
+  String get pendingDecision => _r('pendingDecision', _b.pendingDecision);
+  @override
+  String lateDecisionTitle(int n) => _rp('lateDecisionTitle', {'n': n}, () => _b.lateDecisionTitle(n));
+  @override
+  String get lateDecisionBody => _r('lateDecisionBody', _b.lateDecisionBody);
+  @override
+  String get lateKeep => _r('lateKeep', _b.lateKeep);
+  @override
+  String get lateAssign => _r('lateAssign', _b.lateAssign);
+  @override
+  String get lateDecided => _r('lateDecided', _b.lateDecided);
+  @override
   String get reciterLowQuality => _r('reciterLowQuality', _b.reciterLowQuality);
   @override
   String get groupGone => _r('groupGone', _b.groupGone);
@@ -3819,6 +3837,24 @@ class ArDigitsLocalizations extends AppLocalizations {
   String get qiblaMyLocation => _b.qiblaMyLocation;
   @override
   String get qiblaMapApprox => _b.qiblaMapApprox;
+  @override
+  String get wardRead => _b.wardRead;
+  @override
+  String get wardContinue => _b.wardContinue;
+  @override
+  String get wardFinish => _b.wardFinish;
+  @override
+  String get pendingDecision => _b.pendingDecision;
+  @override
+  String lateDecisionTitle(int n) => arDigits(_b.lateDecisionTitle(n));
+  @override
+  String get lateDecisionBody => _b.lateDecisionBody;
+  @override
+  String get lateKeep => _b.lateKeep;
+  @override
+  String get lateAssign => _b.lateAssign;
+  @override
+  String get lateDecided => _b.lateDecided;
   @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override

@@ -24,6 +24,7 @@ import '../../widgets/tour.dart';
 import '../../widgets/tour_texts.dart';
 import '../../widgets/ui.dart';
 import 'seats_sheet.dart';
+import 'ward_rows.dart';
 import '../../widgets/digits.dart';
 import '../../widgets/pending_sync_note.dart';
 
@@ -274,6 +275,16 @@ class _ActiveCycle extends StatelessWidget {
               builder: (context, pSnap) => Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // "اسألني كل مرة": أوراد متأخرة واقفة مستنية قرار الأدمن أو المساعد.
+                  if ((me?.isManager ?? false) && (pSnap.data ?? const <Portion>[]).any((p) => p.isPending))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: _LateDecisionCard(
+                        group: group,
+                        members: members,
+                        count: (pSnap.data ?? const <Portion>[]).where((p) => p.isPending).length,
+                      ),
+                    ),
                   // كارت "وردك" فيه كل أوراده الثابتة (لو له أكتر من ورد)، وتحته زرار إدارتها.
                   _MySeats(
                     group: group,
@@ -332,42 +343,6 @@ class _MyPortionCard extends StatelessWidget {
   /// أوراده الثابتة التانية في الدورة دي: بتتعرض في نفس الكارت تحت الأساسي.
   final List<Portion> seats;
 
-  /// ورد ثابت إضافي جوه الكارت، بنفس شكل الأساسي.
-  List<Widget> _seat(BuildContext context, AppLocalizations t, Portion p) {
-    final read = p.isDone ? p.quarterCount : p.quartersRead;
-    return [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              rangeLabel(t, p.fromQuarter, p.toQuarter),
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: AppColors.accent, fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (p.isDone) StatusPill(label: t.portionDone, color: AppColors.statusDone),
-        ],
-      ),
-      RangeAyahsText(from: p.fromQuarter, to: p.toQuarter),
-      const SizedBox(height: 12),
-      ProgressLine(value: p.quarterCount == 0 ? 0 : read / p.quarterCount),
-      const SizedBox(height: 6),
-      Text(t.quartersProgress(read, p.quarterCount), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-      const SizedBox(height: 10),
-      if (p.isDone)
-        OutlinedButton.icon(
-          onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
-          icon: const Icon(Icons.menu_book_outlined),
-          label: Text(t.open),
-        )
-      else
-        FilledButton.icon(
-          onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
-          icon: const Icon(Icons.menu_book_outlined),
-          label: Text(read > 0 ? t.continueReading : t.readNow),
-        ),
-    ];
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = AppLocalizations.of(context);
@@ -376,17 +351,16 @@ class _MyPortionCard extends StatelessWidget {
     if (a == null && seats.isEmpty) {
       return AppCard(child: Text(t.noPortionThisCycle, style: TextStyle(color: AppColors.textMuted)));
     }
-    final others = [
-      for (final p in seats) ...[
-        const Padding(padding: EdgeInsets.symmetric(vertical: 14), child: Divider(height: 1)),
-        ..._seat(context, t, p),
-      ],
-    ];
-    if (a == null) {
+    // أكتر من ورد: كل ورد في سطر مضغوط بزرارين، عشان الكارت ما يطولش قبل الخريطة.
+    if (seats.isNotEmpty || a == null) {
       return AppCard(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [Text(t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)), ...others.skip(1)],
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+            const SizedBox(height: 8),
+            WardRows(group: group, assignment: a, seats: seats),
+          ],
         ),
       );
     }
@@ -394,7 +368,7 @@ class _MyPortionCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(seats.isEmpty ? t.yourPortion : t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
+          Text(t.yourPortion, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
           const SizedBox(height: 4),
           Row(
             children: [
@@ -436,7 +410,71 @@ class _MyPortionCard extends StatelessWidget {
               label: Text(t.open),
             ),
           ],
-          ...others,
+        ],
+      ),
+    );
+  }
+}
+
+/// كارت قرار الأوراد المتأخرة (للأدمن والمساعد): تفضل مع أصحابها، تتفتح للتطوع، تتوزّع، أو لعضو بعينه.
+class _LateDecisionCard extends StatelessWidget {
+  const _LateDecisionCard({required this.group, required this.members, required this.count});
+
+  final Group group;
+  final List<Member> members;
+  final int count;
+
+  Future<void> _decide(BuildContext context, String action) async {
+    final t = AppLocalizations.of(context);
+    String? uid;
+    if (action == 'assign') {
+      uid = await showModalBottomSheet<String>(
+        context: context,
+        showDragHandle: true,
+        builder: (c) => SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final m in members)
+                ListTile(leading: const Icon(Icons.person_outline), title: Text(m.name), onTap: () => Navigator.pop(c, m.uid)),
+            ],
+          ),
+        ),
+      );
+      if (uid == null || !context.mounted) return;
+    }
+    await runAction(context, () => GroupsService.instance.decideLate(group.id, action, memberUid: uid), success: t.lateDecided);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = AppLocalizations.of(context);
+    Widget choice(IconData icon, String label, String action) => OutlinedButton.icon(
+          onPressed: () => _decide(context, action),
+          icon: Icon(icon, size: 18),
+          label: Text(label),
+        );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.statusLate),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(t.lateDecisionTitle(count), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(t.lateDecisionBody, style: TextStyle(fontSize: 13, color: AppColors.textMuted, height: 1.5)),
+          const SizedBox(height: 10),
+          choice(Icons.person_pin_outlined, t.lateKeep, 'carry'),
+          const SizedBox(height: 6),
+          choice(Icons.volunteer_activism_outlined, t.lateVolunteer, 'volunteer'),
+          const SizedBox(height: 6),
+          choice(Icons.call_split, t.lateDistribute, 'distribute'),
+          const SizedBox(height: 6),
+          choice(Icons.person_add_alt, t.lateAssign, 'assign'),
         ],
       ),
     );
@@ -1177,7 +1215,7 @@ class _PortionTile extends StatelessWidget {
                       Text(
                         [
                           t.cycleN(p.cycle),
-                          if (p.isDone) t.portionDone else if (p.isOpen) t.statusOpen,
+                          if (p.isDone) t.portionDone else if (p.isOpen) t.statusOpen else if (p.isPending) t.pendingDecision,
                           if (p.assignee != null) t.assignedTo(names[p.assignee] ?? '—'),
                           if (p.recordedBy != null) t.recordedByAdminNote,
                           if (p.isOpen && claimBlocked) t.claimLimitReached,
@@ -1266,7 +1304,7 @@ class _ExtraPortions extends StatelessWidget {
     final cur = group.currentCycle;
     final mine = portions.where((p) => !p.isDone && p.assignee == uid).toList();
     final open = portions.where((p) => !p.isDone && p.assignee != uid && p.cycle >= cur && p.isOpen).toList();
-    final busy = portions.where((p) => !p.isDone && p.assignee != uid && p.cycle >= cur && !p.isOpen).toList();
+    final busy = portions.where((p) => !p.isDone && p.assignee != uid && p.cycle >= cur && !p.isOpen && !p.isPending).toList();
     final past = portions.where((p) => !p.isDone && p.assignee != uid && p.cycle < cur).length;
     final done = portions.where((p) => p.isDone).length;
 

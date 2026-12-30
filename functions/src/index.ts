@@ -9,6 +9,7 @@ export {
 export {
   startKhatma, cycleTick, updateProgress, claimPortion, assignPortion, completePortion, recordProgress, updatePortionProgress,
   closeCyclePortions,
+  decideLate,
 } from './cycles';
 export { addSeat, dropSeat } from './seats';
 export { guardNewUser } from './authGuard';

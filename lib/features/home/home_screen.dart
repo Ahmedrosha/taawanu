@@ -20,6 +20,7 @@ import '../notifications/notifications_screen.dart';
 import '../update/update_widgets.dart';
 import '../../widgets/ui.dart';
 import '../groups/group_board_screen.dart' show FinishAllButton, ReadRequest, TimeLeftChip;
+import '../groups/ward_rows.dart';
 import '../personal/personal_ward_screen.dart' show personalItemTitle;
 import '../prayer/next_prayer_tile.dart';
 import '../shell/home_shell.dart' show shellNavKey;
@@ -472,10 +473,14 @@ class _HomeGroupCardState extends State<_HomeGroupCard> {
   int? _cycleN;
   Stream<Assignment?>? _mine;
 
+  // أوراده الثابتة التانية في الدورة (للمجموعات اللي بتسمح بأكتر من ورد بس).
+  Stream<List<Portion>>? _seats;
+
   Stream<Assignment?> _mineFor(Group g) {
     if (_cycleN != g.currentCycle || _mine == null) {
       _cycleN = g.currentCycle;
       _mine = GroupsService.instance.myAssignment(g.id, g.currentCycle);
+      _seats = g.seatLimit > 1 ? GroupsService.instance.mySeatPortions(g.id, g.currentCycle) : null;
     }
     return _mine!;
   }
@@ -526,7 +531,36 @@ class _HomeGroupCardState extends State<_HomeGroupCard> {
                       if (a == null && aSnap.connectionState == ConnectionState.waiting) return const SizedBox(height: 60);
                       // ويدجت "وردي" على الشاشة الرئيسية للموبايل.
                       HomeWidgets.instance.setWard(g, a);
-                      if (a == null) return Text(t.noPortionThisCycle, style: TextStyle(color: AppColors.textMuted));
+                      final single = a == null
+                          ? Text(t.noPortionThisCycle, style: TextStyle(color: AppColors.textMuted))
+                          : null;
+                      // معاه أكتر من ورد ثابت: كل الأوراد في سطور مضغوطة، زي صفحة المجموعة.
+                      if (_seats != null) {
+                        return StreamBuilder<List<Portion>>(
+                          stream: _seats,
+                          builder: (context, sSnap) {
+                            final seats = sSnap.data ?? const <Portion>[];
+                            if (seats.isEmpty && a == null) return single!;
+                            if (seats.isEmpty) return _single(context, t, g, a!);
+                            return WardRows(group: g, assignment: a, seats: seats);
+                          },
+                        );
+                      }
+                      if (a == null) return single!;
+                      return _single(context, t, g, a);
+                    },
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+      ),
+    );
+  }
+
+  /// ورد واحد: الشكل المعتاد.
+  Widget _single(BuildContext context, AppLocalizations t, Group g, Assignment a) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -557,15 +591,6 @@ class _HomeGroupCardState extends State<_HomeGroupCard> {
                           ],
                         ],
                       );
-                    },
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-      ),
-    );
   }
 }
 

@@ -24,7 +24,8 @@ interface PortionDoc extends QuarterRange {
   cycle: number;
   quarterCount: number;
   assignee: string | null;
-  status: 'open' | 'assigned' | 'done' | 'closed';
+  /** pending = ورد متأخر مستني قرار الأدمن (إعداد "اسألني كل مرة"): محدش يقدر ياخده لحد ما يقرر، أو لحد نص الدورة. */
+  status: 'open' | 'assigned' | 'done' | 'closed' | 'pending';
   origin: PortionOrigin;
   originalUid?: string;
   /** ورد مقعد ثابت ما خلصش في دورته (خانته على الخريطة "متأخر"، ولما يخلص "اتأخر واتكمّل"). */
@@ -230,23 +231,33 @@ async function closeCycle(groupId: string, g: GroupDoc): Promise<void> {
         ...piece, ...base, quarterCount: quarterCount(piece), assignee: finishers[i], status: 'assigned', origin: 'distribute',
         createdAt: FieldValue.serverTimestamp(),
       }));
+    } else if (g.lateDefault === 'ask') {
+      // "اسألني كل مرة": الورد واقف لحد ما الأدمن يقرر (decideLate)، أو يتفتح للتطوع في نص الدورة الجديدة.
+      writer.set(portionsCol(groupId).doc(), {
+        ...rest, ...base, quarterCount: quarterCount(rest), assignee: null, status: 'pending', origin: 'ask',
+        createdAt: FieldValue.serverTimestamp(),
+      });
     } else {
-      // volunteer أو ask (الأدمن يقدر يحدد حد) أو توزيع ومفيش حد خلص.
+      // volunteer، أو توزيع ومفيش حد خلص.
       writer.set(portionsCol(groupId).doc(), {
         ...rest, ...base, quarterCount: quarterCount(rest), assignee: null, status: 'open',
-        origin: g.lateDefault === 'ask' ? 'ask' : 'volunteer', createdAt: FieldValue.serverTimestamp(),
+        origin: 'volunteer', createdAt: FieldValue.serverTimestamp(),
       });
     }
   }
 
-  // أوراد المقاعد الثابتة اللي ما خلصتش: خانتها "متأخر". بالترحيل بتفضل مع صاحبها، وغير كده بتتفتح للتطوع.
+  // أوراد المقاعد الثابتة اللي ما خلصتش: خانتها "متأخر". بالترحيل بتفضل مع صاحبها، ومع "اسألني" بتقف
+  // لحد قرار الأدمن، وغير كده بتتفتح للتطوع.
   const seatSnap = await portionsCol(groupId).where('cycle', '==', n).where('origin', '==', 'seat').get();
   let lateSeats = 0;
   for (const d of seatSnap.docs) {
     const p = d.data() as PortionDoc;
     if (p.status !== 'assigned') continue;
     lateSeats++;
-    writer.update(d.ref, { late: true, ...(g.lateDefault === 'carry' ? {} : { assignee: null, status: 'open' }) });
+    writer.update(d.ref, {
+      late: true,
+      ...(g.lateDefault === 'carry' ? {} : { assignee: null, status: g.lateDefault === 'ask' ? 'pending' : 'open' }),
+    });
     const seg = segments.find((s) => s.seg === Math.floor((p.fromQuarter - 1) / g.wardQuarters));
     if (seg) seg.status = 'late';
   }
@@ -297,10 +308,15 @@ async function closeCycle(groupId: string, g: GroupDoc): Promise<void> {
   const lateCount = late.length + lateSeats;
   if (lateCount && (g.lateDefault === 'ask' || g.lateDefault === 'volunteer')) {
     const managers = await groupRef(groupId).collection('members').where('role', 'in', ['admin', 'assistant']).get();
-    await notifyUsers(managers.docs.map((d) => d.id), () => ({
-      ar: { title: g.name, body: `فيه ${lateCount} ورد متأخر من الدورة اللي فاتت ومتاح للتطوع.` },
-      en: { title: g.name, body: `${lateCount} unfinished portion(s) from last cycle are open for volunteers.` },
-    }), { groupId, type: 'late' });
+    await notifyUsers(managers.docs.map((d) => d.id), () => (g.lateDefault === 'ask'
+      ? {
+        ar: { title: g.name, body: `فيه ${lateCount} ورد متأخر من الدورة اللي فاتت مستني قرارك.` },
+        en: { title: g.name, body: `${lateCount} unfinished portion(s) from last cycle are waiting for your decision.` },
+      }
+      : {
+        ar: { title: g.name, body: `فيه ${lateCount} ورد متأخر من الدورة اللي فاتت ومتاح للتطوع.` },
+        en: { title: g.name, body: `${lateCount} unfinished portion(s) from last cycle are open for volunteers.` },
+      }), { groupId, type: 'late' });
   }
 }
 
@@ -310,6 +326,8 @@ async function sendReminder(groupId: string, g: GroupDoc, stage: string): Promis
   const cycleSnap = await cRef.get();
   if (!cycleSnap.exists) return;
   const cycle = cycleSnap.data() as CycleDoc;
+  // نص الدورة: الأوراد المتأخرة اللي الأدمن ما قررش فيها بتتفتح للتطوع، عشان الختمة ما تقفش.
+  if (stage === 'mid') await openPendingLate(groupId);
   const pending = await cRef.collection('assignments').where('status', 'in', ['pending', 'in_progress']).get();
   const targetSet = new Set(pending.docs
     .filter((d) => (stage === 'mid' ? (d.data() as AssignmentDoc).status === 'pending' : true))
@@ -332,6 +350,80 @@ async function sendReminder(groupId: string, g: GroupDoc, stage: string): Promis
     : { nextReminderAt: null, reminderStage: 'none' };
   await groupRef(groupId).update(next);
 }
+
+/** الأوراد المتأخرة اللي مستنية قرار الأدمن بتتفتح للتطوع. بيرجّع عددها. */
+async function openPendingLate(groupId: string): Promise<number> {
+  const snap = await portionsCol(groupId).where('status', '==', 'pending').get();
+  if (snap.empty) return 0;
+  const writer = db.bulkWriter();
+  for (const d of snap.docs) writer.update(d.ref, { status: 'open', assignee: null });
+  await writer.close();
+  return snap.size;
+}
+
+/**
+ * قرار الأدمن أو المساعد في الأوراد المتأخرة الواقفة (إعداد "اسألني كل مرة"):
+ * carry = تفضل مع صاحبها، volunteer = تتفتح للتطوع، distribute = تتوزّع على اللي خلصوا دورتها،
+ * assign = كلها لعضو واحد (uid). بيتطبق على كل الواقف في المجموعة.
+ */
+export const decideLate = onCall(async (request) => {
+  const uid = requireUid(request);
+  const groupId = requireString(request.data?.groupId, 'groupId');
+  const action = requireString(request.data?.action, 'action');
+  if (!['carry', 'volunteer', 'distribute', 'assign'].includes(action)) throw new HttpsError('invalid-argument', 'Bad action.');
+  const target = action === 'assign' ? requireString(request.data?.uid, 'uid') : null;
+  await requireManager(groupId, uid);
+  if (target) await requireMember(groupId, target);
+  const g = groupData(await groupRef(groupId).get());
+  const snap = await portionsCol(groupId).where('status', '==', 'pending').get();
+  if (snap.empty) return { decided: 0 };
+
+  const members = new Set((await groupRef(groupId).collection('members').get()).docs.map((d) => d.id));
+  const finishersOf = new Map<number, string[]>();
+  const finishers = async (cycle: number): Promise<string[]> => {
+    if (!finishersOf.has(cycle)) {
+      const done = await cycleRef(groupId, cycle).collection('assignments').where('status', '==', 'done').get();
+      finishersOf.set(cycle, done.docs.map((d) => d.id).filter((id) => members.has(id)));
+    }
+    return finishersOf.get(cycle)!;
+  };
+
+  const writer = db.bulkWriter();
+  const notify = new Set<string>();
+  let opened = 0;
+  for (const d of snap.docs) {
+    const p = d.data() as PortionDoc;
+    const owner = p.originalUid && members.has(p.originalUid) ? p.originalUid : null;
+    if (action === 'assign' || (action === 'carry' && owner)) {
+      const to = action === 'assign' ? target! : owner!;
+      writer.update(d.ref, { assignee: to, status: 'assigned', ...(p.origin === 'ask' && action === 'carry' ? { origin: 'carry' } : {}) });
+      notify.add(to);
+    } else if (action === 'distribute' && p.origin !== 'seat' && (await finishers(p.cycle)).length > 0) {
+      // زي إعداد التوزيع: الباقي بيتقسم على اللي خلصوا، والورد الواقف نفسه بيتبدّل بالقطع.
+      const who = await finishers(p.cycle);
+      const rest: QuarterRange = { fromQuarter: p.fromQuarter + ((p as PortionState).quartersRead ?? 0), toQuarter: p.toQuarter };
+      splitRange(rest, who.length).forEach((piece, i) => {
+        writer.set(portionsCol(groupId).doc(), {
+          ...piece, cycle: p.cycle, originalUid: p.originalUid ?? null, quarterCount: quarterCount(piece),
+          assignee: who[i], status: 'assigned', origin: 'distribute', createdAt: FieldValue.serverTimestamp(),
+        });
+        notify.add(who[i]);
+      });
+      writer.delete(d.ref);
+    } else {
+      // تطوع، أو مفيش صاحب/مفيش حد خلص: يتفتح.
+      writer.update(d.ref, { assignee: null, status: 'open' });
+      opened++;
+    }
+  }
+  await writer.close();
+  notify.delete(uid);
+  await notifyUsers([...notify], () => ({
+    ar: { title: g.name, body: 'الأدمن حدّد لك ورد متأخر من الدورة اللي فاتت.' },
+    en: { title: g.name, body: 'The admin gave you an unfinished portion from last cycle.' },
+  }), { groupId, type: 'portion' });
+  return { decided: snap.size, opened };
+});
 
 /** كل ١٥ دقيقة: بيقفل الدورات اللي خلصت وبيبعت التذكيرات. */
 export const cycleTick = onSchedule({ schedule: 'every 15 minutes', timeZone: 'UTC' }, async () => {
@@ -1032,7 +1124,7 @@ export const closeCyclePortions = onCall(async (request) => {
   let closed = 0;
   for (const d of snap.docs) {
     const st = (d.data() as PortionDoc).status;
-    if (st === 'open' || st === 'assigned') {
+    if (st === 'open' || st === 'assigned' || st === 'pending') {
       writer.update(d.ref, { status: 'closed', closedBy: uid, closedAt: FieldValue.serverTimestamp() });
       closed++;
     }

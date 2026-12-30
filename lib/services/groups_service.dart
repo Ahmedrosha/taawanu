@@ -122,7 +122,7 @@ class GroupsService with WidgetsBindingObserver {
   Stream<List<Portion>> activePortions(String groupId) => _overlay(
         _group(groupId)
             .collection('portions')
-            .where('status', whereIn: ['open', 'assigned'])
+            .where('status', whereIn: ['open', 'assigned', 'pending'])
             .snapshots()
             .map((s) => s.docs.map(Portion.fromDoc).toList()..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter))),
         (list) => [
@@ -507,6 +507,22 @@ class GroupsService with WidgetsBindingObserver {
 
   Future<void> claimPortion(String groupId, String portionId) =>
       _call('claimPortion', {'groupId': groupId, 'portionId': portionId});
+
+  /// أوراد مقاعدي الثابتة التانية في دورة (لكارت الرئيسية).
+  Stream<List<Portion>> mySeatPortions(String groupId, int cycle) {
+    final id = uid;
+    if (id == null) return Stream.value(const []);
+    return _group(groupId)
+        .collection('portions')
+        .where('assignee', isEqualTo: id)
+        .where('cycle', isEqualTo: cycle)
+        .snapshots()
+        .map((s) => s.docs.map(Portion.fromDoc).where((p) => p.isSeat).toList()..sort((a, b) => a.fromQuarter.compareTo(b.fromQuarter)));
+  }
+
+  /// قرار الأدمن في الأوراد المتأخرة الواقفة: carry / volunteer / distribute / assign (مع [memberUid]).
+  Future<void> decideLate(String groupId, String action, {String? memberUid}) =>
+      _call('decideLate', {'groupId': groupId, 'action': action, if (memberUid != null) 'uid': memberUid});
 
   Future<void> assignPortion(String groupId, String portionId, String? memberUid) =>
       _call('assignPortion', {'groupId': groupId, 'portionId': portionId, 'uid': memberUid});
