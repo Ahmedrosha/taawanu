@@ -41,7 +41,17 @@ jobs:
           open('name.txt', 'w').write(k['name'])
           open('want.txt', 'w').write('\n'.join(want))
           PY
-          args=""
-          while read -r h; do [ -n "$h" ] && args="$args --allowed-application=sha1_fingerprint=$h,package_name=com.taawanu.taawanu"; done < want.txt
-          if gcloud services api-keys update "$(cat name.txt)" $args --api-target=service=maps-android-backend.googleapis.com --quiet >/dev/null 2>err.txt
-          then echo "updated: fingerprints rewritten as upper-case with colons"; else echo "::error::update failed: $(grep -o 'PERMISSION_DENIED\|INVALID_ARGUMENT' err.txt | head -1)"; fi
+          python3 - <<'PY' > body.json
+          import json
+          want = [h for h in open('want.txt').read().split('\n') if h]
+          print(json.dumps({"restrictions": {
+              "androidKeyRestrictions": {"allowedApplications": [
+                  {"packageName": "com.taawanu.taawanu", "sha1Fingerprint": h} for h in want]},
+              "apiTargets": [{"service": "maps-android-backend.googleapis.com"}]}}))
+          PY
+          code=$(curl -s -o resp.json -w '%{http_code}' -X PATCH -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+            -H "X-Goog-User-Project: taawanu-4ca70" --data @body.json "https://apikeys.googleapis.com/v2/$(cat name.txt)?updateMask=restrictions")
+          echo "patch http: $code"
+          sleep 20
+          curl -s -H "Authorization: Bearer $TOKEN" "https://apikeys.googleapis.com/v2/$(cat name.txt)" > after.json
+          python3 -c "import json; a=json.load(open('after.json')).get('restrictions',{}).get('androidKeyRestrictions',{}).get('allowedApplications',[]); print('allowed apps after:', len(a))"
