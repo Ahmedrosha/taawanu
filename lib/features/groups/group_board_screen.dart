@@ -383,14 +383,14 @@ class _MyPortionCard extends StatelessWidget {
     if (a == null) {
       return AppCard(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [Text(t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)), ...others.skip(1)],
         ),
       );
     }
     return AppCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(seats.isEmpty ? t.yourPortion : t.yourPortions, style: TextStyle(color: AppColors.textMuted, fontSize: 13)),
           const SizedBox(height: 4),
@@ -1126,11 +1126,7 @@ class _PortionTile extends StatelessWidget {
     required this.me,
     this.locked = false,
     this.claimBlocked = false,
-    this.seat = false,
   });
-
-  /// ورد مقعد ثابت بتاع العضو (تحت ورده الأساسي): من غير "مع فلان" وقايمة الأدمن.
-  final bool seat;
 
   /// العضو وصل لحد التطوع: زرار "خد" مقفول.
   final bool claimBlocked;
@@ -1180,7 +1176,7 @@ class _PortionTile extends StatelessWidget {
                         [
                           t.cycleN(p.cycle),
                           if (p.isDone) t.portionDone else if (p.isOpen) t.statusOpen,
-                          if (p.assignee != null && !seat) t.assignedTo(names[p.assignee] ?? '—'),
+                          if (p.assignee != null) t.assignedTo(names[p.assignee] ?? '—'),
                           if (p.recordedBy != null) t.recordedByAdminNote,
                           if (p.isOpen && claimBlocked) t.claimLimitReached,
                         ].join(' · '),
@@ -1202,7 +1198,7 @@ class _PortionTile extends StatelessWidget {
                     onPressed: () => context.push('/read', extra: ReadRequest.portion(group: group, portion: p)),
                     child: Text(p.isDone ? t.open : (p.quartersRead > 0 ? t.continueReading : t.readNow)),
                   ),
-                if ((me?.isManager ?? false) && !(p.isDone && locked) && !seat)
+                if ((me?.isManager ?? false) && !(p.isDone && locked))
                   IconButton(
                     tooltip: t.assignToMember,
                     icon: const Icon(Icons.more_vert),
