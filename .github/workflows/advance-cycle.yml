@@ -1,0 +1,30 @@
+name: Advance test cycle
+
+# يدوي، للاختبار بس: يخلّي الدورة الحالية في مجموعة اختبار واحدة (بالاسم بالظبط) تنتهي دلوقتي.
+on:
+  workflow_dispatch:
+    inputs:
+      group_name:
+        description: "اسم مجموعة الاختبار بالظبط"
+        required: true
+
+jobs:
+  advance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Service account from secrets
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: mkdir -p "$RUNNER_TEMP/ac" && cd "$RUNNER_TEMP/ac" && npm init -y >/dev/null && npm install --silent firebase-admin
+      - name: Advance
+        env:
+          NODE_PATH: ${{ runner.temp }}/ac/node_modules
+          GROUP_NAME: ${{ inputs.group_name }}
+        run: node tools/advance_cycle.js
