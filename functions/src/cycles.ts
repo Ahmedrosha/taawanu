@@ -129,13 +129,18 @@ async function openCycle(groupId: string, g: GroupDoc, cycleNo: number, start: D
   await writer.close();
 
   // إشعار بداية الدورة لكل عضو بورده.
-  const wardByUid = new Map<string, QuarterRange>();
-  for (const s of segments) if (s.uid) wardByUid.set(s.uid, segmentRange(s.seg, g.wardQuarters));
-  await notifyUsers([...wardByUid.keys()], (uid) => {
-    const r = wardByUid.get(uid)!;
+  // العضو اللي معاه أكتر من ورد ثابت: الإشعار بيذكر أوراده كلها، بترتيب المصحف.
+  const wardsByUid = new Map<string, QuarterRange[]>();
+  for (const s of segments) {
+    if (!s.uid) continue;
+    wardsByUid.set(s.uid, [...(wardsByUid.get(s.uid) ?? []), segmentRange(s.seg, g.wardQuarters)]);
+  }
+  await notifyUsers([...wardsByUid.keys()], (uid) => {
+    const rs = wardsByUid.get(uid)!.sort((a, b) => a.fromQuarter - b.fromQuarter);
+    const many = rs.length > 1;
     return {
-      ar: { title: g.name, body: `دورة جديدة بدأت. وردك: ${rangeLabel(r, 'ar')}` },
-      en: { title: g.name, body: `A new cycle started. Your portion: ${rangeLabel(r, 'en')}` },
+      ar: { title: g.name, body: `دورة جديدة بدأت. ${many ? 'أورادك' : 'وردك'}: ${rs.map((r) => rangeLabel(r, 'ar')).join('، ')}` },
+      en: { title: g.name, body: `A new cycle started. Your portion${many ? 's' : ''}: ${rs.map((r) => rangeLabel(r, 'en')).join(', ')}` },
     };
   }, { groupId, type: 'cycle_start' });
 }
