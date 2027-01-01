@@ -1,0 +1,48 @@
+name: Run year recap
+
+# يدوي: بيشغّل حساب ملخص السنة (yearRecap) دلوقتي بدل ميعاده، ويطلع عدد الملخصات بس (من غير بيانات شخصية).
+on:
+  workflow_dispatch:
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Service account from secrets
+        env:
+          SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          echo "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/sa.json" >> "$GITHUB_ENV"
+      - run: mkdir -p "$RUNNER_TEMP/ac" && cd "$RUNNER_TEMP/ac" && npm init -y >/dev/null && npm install --silent firebase-admin
+      - name: Run and count
+        env:
+          NODE_PATH: ${{ runner.temp }}/ac/node_modules
+        run: |
+          gcloud auth activate-service-account --key-file="$GOOGLE_APPLICATION_CREDENTIALS" --quiet 2>/dev/null
+          gcloud scheduler jobs run firebase-schedule-yearRecap-me-central1 --location=me-central1 --project=taawanu-4ca70 --quiet 2>&1 \
+            | sed -E 's/[A-Za-z0-9._-]+@[A-Za-z0-9.-]+/[account]/g' | tee run.log
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error title=Run failed::$(tr '\n' ' ' < run.log | cut -c1-600)"; exit 1
+          fi
+          cat > count.js <<'JS'
+          const { initializeApp, applicationDefault } = require('firebase-admin/app');
+          const { getFirestore } = require('firebase-admin/firestore');
+          initializeApp({ credential: applicationDefault(), projectId: 'taawanu-4ca70' });
+          const since = Date.now() - 60000;
+          (async () => {
+            let docs = [];
+            for (let i = 0; i < 15; i++) {
+              await new Promise((r) => setTimeout(r, 10000));
+              docs = (await getFirestore().collectionGroup('recaps').get()).docs.filter((d) => d.get('at').toMillis() >= since);
+              if (docs.length) break;
+            }
+            const has = (k) => docs.filter((d) => (d.get(k) ?? 0) > 0).length;
+            console.log(`::notice title=Recaps::written ${docs.length} | wards ${has('wards')} | extras ${has('extras')} | streak ${has('streak')} | khatmas ${has('khatmas')} | day ${has('topWeekday')} | month ${has('topMonth')}`);
+            if (!docs.length) process.exit(1);
+          })();
+          JS
+          node count.js
