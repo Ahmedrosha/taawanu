@@ -208,16 +208,11 @@ Future<Uint8List> buildGroupReport(
     return f == null ? t.noName : t.formerName(f);
   }
 
-  // الورد المتأخر في دورة فاتت: لو حد اتطوع بيه، اسمه بيظهر جنب الحالة.
+  // ورد حد اتطوع بيه في دورة فاتت (متأخر أو خانة فاضية): اسمه بيظهر جنب الحالة.
   String? volunteerOf(Segment s) {
-    if (!past || s.status != 'late') return null;
-    final from = s.seg * g.wardQuarters + 1, to = (s.seg + 1) * g.wardQuarters;
-    for (final p in portions) {
-      if (p.cycle == c.number && p.fromQuarter >= from && p.fromQuarter <= to && p.assignee != null && p.assignee != s.uid) {
-        return nameOf(p.assignee!);
-      }
-    }
-    return null;
+    if (!past) return null;
+    final uid = volunteerOfSegment(s, c.number, g.wardQuarters, portions);
+    return uid == null ? null : nameOf(uid);
   }
   // اسم صاحب كل ورد على الخريطة: أول اسم، أو رقم العضو لو التقرير من غير أسماء.
   final segLabel = <int, String>{};

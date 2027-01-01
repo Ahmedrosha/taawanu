@@ -646,12 +646,14 @@ class _KhatmaMapState extends State<_KhatmaMap> {
   Cycle? _lastShown;
 
   void _ensure(int n) {
-    if (n < 1 || n >= _current || _subs.containsKey(n)) return;
-    _subs[n] = GroupsService.instance.cycle(group.id, n).listen((c) {
-      if (c != null && mounted) setState(() => _cache[n] = c);
-    }, onError: (_) {});
-    _psubs[n] = GroupsService.instance.cyclePortionsLive(group.id, n).listen((p) {
+    if (n < 1 || n > _current) return;
+    // أوراد الدورة الحالية كمان، بكل حالاتها: علامة التطوع تفضل بعد ما المتطوع يخلّص.
+    _psubs[n] ??= GroupsService.instance.cyclePortionsLive(group.id, n).listen((p) {
       if (mounted) setState(() => _pcache[n] = p);
+    }, onError: (_) {});
+    if (n == _current) return;
+    _subs[n] ??= GroupsService.instance.cycle(group.id, n).listen((c) {
+      if (c != null && mounted) setState(() => _cache[n] = c);
     }, onError: (_) {});
   }
 
@@ -664,7 +666,18 @@ class _KhatmaMapState extends State<_KhatmaMap> {
   @override
   void initState() {
     super.initState();
+    _ensure(_current);
     _ensure(_current - 1);
+  }
+
+  @override
+  void didUpdateWidget(_KhatmaMap old) {
+    super.didUpdateWidget(old);
+    if (old.cycle.number != _current) {
+      _ensure(_current);
+      _ensure(_current - 1);
+      _ensure(_n);
+    }
   }
 
   @override
@@ -793,15 +806,14 @@ class _KhatmaMapState extends State<_KhatmaMap> {
                     Text(segmentStatusLabel(t, st), style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
                   ],
                 ),
-              if (_n != _current)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.volunteer_activism, size: 14, color: AppColors.accent),
-                    const SizedBox(width: 4),
-                    Text(t.legendVolunteered, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                  ],
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.volunteer_activism, size: 14, color: AppColors.accent),
+                  const SizedBox(width: 4),
+                  Text(t.legendVolunteered, style: TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                ],
+              ),
             ],
           ),
           // تقرير الدورة اللي قدامه في الخريطة (للأدمن والمساعد).
@@ -867,7 +879,7 @@ class _KhatmaMapState extends State<_KhatmaMap> {
             final parts = _partsOf(juz);
             final startsWard = big && (juz * 8) % group.wardQuarters == 0;
             final bar = <Widget>[];
-            // ورد متأخر من دورة فاتت وحد اتطوع بيه: بيبان بعلامة، واللي قراه المتطوع بيتحسب.
+            // ورد حد اتطوع بيه (متأخر أو خانة فاضية): بيبان بعلامة، واللي قراه المتطوع بيتحسب.
             var taken = false;
             var q = juz * 8;
             for (var k = 0; k < parts.length; k++) {
@@ -875,10 +887,8 @@ class _KhatmaMapState extends State<_KhatmaMap> {
               final s = bySeg[seg];
               final st = s == null ? 'open' : _shownStatus(s, warn);
               final late = s != null && (s.status == 'late' || s.status == 'late_done') && _n != _current;
-              final left = late ? _leftoverOf(s) : null;
               final leftRead = late ? _leftoverRead(s) : 0;
-              // صاحب الورد لو خده هو بعدين مش تطوع.
-              if (left != null && left.assignee != null && left.assignee != s?.uid) taken = true;
+              if (s != null && _volunteerOf(s) != null) taken = true;
               // الجزء ده من الورد: الأرباع اللي اتقرت منه (الورد بيتقري بالترتيب، والمتطوع بيكمّل من مكان ما وقف).
               final offset = q - seg * group.wardQuarters;
               q += len;
@@ -940,6 +950,8 @@ class _KhatmaMapState extends State<_KhatmaMap> {
     ];
   }
 
+  String? _volunteerOf(Segment s) => volunteerOfSegment(s, _n, group.wardQuarters, _pcache[_n] ?? widget.portions);
+
   /// الورد الإضافي اللي يتعرض: اللي خده حد غير صاحبه الأول، وإلا اللي لسه متاح، وإلا أول واحد.
   Portion? _leftoverOf(Segment s) {
     final all = _leftovers(s);
@@ -978,16 +990,18 @@ class _KhatmaMapState extends State<_KhatmaMap> {
                   final late = (s.status == 'late' || s.status == 'late_done') && _n != _current;
                   final left = late ? _leftoverOf(s) : null;
                   final leftRead = late ? _leftoverRead(s) : 0;
+                  final vol = _volunteerOf(s);
                   final recordable = _canRecord && s.uid != null && s.status != 'late';
                   return ListTile(
                     leading: segmentSwatch(st, width: 14, height: 14, radius: 4,
                         fill: s.read == null ? 1 : s.read! / group.wardQuarters),
                     title: Text(segmentLabel(t, s.seg, group.wardQuarters), style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text([
-                      if (s.uid != null) names[s.uid] ?? t.formerMember,
+                      // خانة فاضية حد اتطوع بيها: اسمه بيتكتب مرة واحدة مع التطوع.
+                      if (s.uid != null && vol != s.uid) names[s.uid] ?? t.formerMember,
                       segmentStatusLabel(t, st),
                       if (s.read != null && s.status == 'late') t.quartersProgress(s.read!, group.wardQuarters),
-                      if (left != null && left.assignee != null && left.assignee != s.uid) t.volunteeredBy(names[left.assignee] ?? t.formerMember),
+                      if (vol != null) t.volunteeredBy(names[vol] ?? t.formerMember),
                       if (left != null && left.assignee != null)
                         t.quartersProgress(leftRead, group.wardQuarters - (s.read ?? 0)),
                       if (left != null && left.assignee == null) t.noneTookIt,

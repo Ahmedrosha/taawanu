@@ -300,6 +300,12 @@ class Portion {
   /// ورد متأخر واقف لحد ما الأدمن يقرر فيه (إعداد "اسألني كل مرة").
   bool get isPending => status == 'pending';
 
+  /// حد اتطوع بالورد ده؟ [owner] هو صاحب الخانة في خريطة دورته.
+  /// ورد عضو اتأخر وخده غيره، أو خانة فاضية العضو خدها بنفسه (السيرفر ساعتها بيكتب اسمه على الخانة
+  /// كأنها ورده). الخانة الفاضية اللي الأدمن حددها لعضو مش تطوع.
+  bool isVolunteered(String? owner) =>
+      assignee != null && (assignee != owner || (claimed && (origin == 'empty' || origin == 'left') && assignee != originalUid));
+
   /// نفس الورد بقراءة اتسجلت على الموبايل ولسه ما اتبعتتش (من غير نت).
   Portion withRead(int q) => Portion(
         id: id,
@@ -338,6 +344,15 @@ class Portion {
       late: d['late'] == true,
     );
   }
+}
+
+/// اللي اتطوع بورد الخانة دي في الدورة [cycle]، أو null لو محدش.
+String? volunteerOfSegment(Segment s, int cycle, int wardQuarters, Iterable<Portion> portions) {
+  final from = s.seg * wardQuarters + 1, to = (s.seg + 1) * wardQuarters;
+  for (final p in portions) {
+    if (p.cycle == cycle && p.fromQuarter >= from && p.fromQuarter <= to && p.isVolunteered(s.uid)) return p.assignee;
+  }
+  return null;
 }
 
 /// العضو وصل لحد التطوع في المجموعة (عنده أوراد اتطوع بيها ولسه ماخلّصهاش بعدد الحد).
