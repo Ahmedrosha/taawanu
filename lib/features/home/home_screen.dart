@@ -23,6 +23,7 @@ import '../groups/group_board_screen.dart' show FinishAllButton, ReadRequest, Ti
 import '../groups/ward_rows.dart';
 import '../personal/personal_ward_screen.dart' show personalItemTitle;
 import '../prayer/next_prayer_tile.dart';
+import '../recap/recap_cards.dart';
 import '../shell/home_shell.dart' show shellNavKey;
 import '../../widgets/tour.dart';
 import '../../widgets/tour_texts.dart';
@@ -264,6 +265,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 },
               ),
             ),
+            // ملخص السنة اللي فاتت: في يناير بس، ولو عنده قراءة فيها.
+            const KeyedSubtree(key: ValueKey('recapCard'), child: RecapHomeCard()),
             KeyedSubtree(
               key: const ValueKey('guideCard'),
               child: Prefs.instance.guideCardDone

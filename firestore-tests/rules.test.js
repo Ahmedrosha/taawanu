@@ -147,6 +147,16 @@ describe('فهرس مجموعاتي', () => {
   });
 });
 
+describe('ملخص السنة', () => {
+  test('صاحبه بس يقراه', async () => {
+    await assertSucceeds(getDoc(doc(as('m1'), 'users/m1/recaps/2026')));
+    await assertFails(getDoc(doc(as('admin'), 'users/m1/recaps/2026')));
+  });
+  test('محدش يكتبه من التطبيق', async () => {
+    await assertFails(setDoc(doc(as('m1'), 'users/m1/recaps/2026'), { year: 2026, quarters: 999 }));
+  });
+});
+
 describe('الدعوات', () => {
   test('محدش يقرا أكواد الدعوات من التطبيق', async () => {
     await assertFails(getDoc(doc(as('admin'), 'invites/ABC123')));

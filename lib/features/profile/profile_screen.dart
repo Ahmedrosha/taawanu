@@ -16,6 +16,7 @@ import '../../widgets/name_dialog.dart';
 import '../../widgets/tour.dart';
 import '../../widgets/tour_texts.dart';
 import '../../widgets/ui.dart';
+import '../recap/recap_cards.dart';
 import 'mushaf_settings.dart';
 import '../../widgets/digits.dart';
 
@@ -120,6 +121,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               const SizedBox(height: 12),
               const _ReadingTimeCard(),
+              const RecapProfileTile(),
               const SizedBox(height: 22),
               SectionTitle(t.badges),
               const SizedBox(height: 10),

@@ -96,6 +96,12 @@ service cloud.firestore {
           && request.resource.data.at == request.time));
       }
 
+      // ملخص السنة: السيرفر بيحسبه، وصاحبه بس يقراه.
+      match /recaps/{year} {
+        allow read: if isSelf(uid);
+        allow write: if false;
+      }
+
       match /readPositions/{id} {
         allow read, delete: if isSelf(uid);
         allow write: if isSelf(uid)

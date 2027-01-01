@@ -15,3 +15,4 @@ export { addSeat, dropSeat } from './seats';
 export { guardNewUser } from './authGuard';
 export { claimFcmToken, updateName } from './profile';
 export { sendGroupMessage } from './messages';
+export { yearRecap } from './recap';

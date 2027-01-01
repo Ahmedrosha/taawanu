@@ -1911,6 +1911,72 @@ class RemoteLocalizations extends AppLocalizations {
   @override
   String get lateDecided => _r('lateDecided', _b.lateDecided);
   @override
+  String recapTitle(String year) => _rp('recapTitle', {'year': year}, () => _b.recapTitle(year));
+  @override
+  String get recapCardSub => _r('recapCardSub', _b.recapCardSub);
+  @override
+  String get recapIntroTop => _r('recapIntroTop', _b.recapIntroTop);
+  @override
+  String get recapIntroSub => _r('recapIntroSub', _b.recapIntroSub);
+  @override
+  String get recapReadTop => _r('recapReadTop', _b.recapReadTop);
+  @override
+  String recapAbout(String part) => _b.recapAbout(part);
+  @override
+  String recapAboutN(String n) => _rp('recapAboutN', {'n': n}, () => _b.recapAboutN(n));
+  @override
+  String recapJuzDecimal(String n) => _rp('recapJuzDecimal', {'n': n}, () => _b.recapJuzDecimal(n));
+  @override
+  String get recapWardsTop => _r('recapWardsTop', _b.recapWardsTop);
+  @override
+  String recapWards(int n) => _b.recapWards(n);
+  @override
+  String recapOnTime(int n) => _b.recapOnTime(n);
+  @override
+  String get recapExtrasTop => _r('recapExtrasTop', _b.recapExtrasTop);
+  @override
+  String recapExtras(int n) => _b.recapExtras(n);
+  @override
+  String get recapExtrasSub => _r('recapExtrasSub', _b.recapExtrasSub);
+  @override
+  String get recapStreakTop => _r('recapStreakTop', _b.recapStreakTop);
+  @override
+  String recapStreak(int n) => _b.recapStreak(n);
+  @override
+  String get recapStreakSub => _r('recapStreakSub', _b.recapStreakSub);
+  @override
+  String get recapDayTop => _r('recapDayTop', _b.recapDayTop);
+  @override
+  String get recapMonthTop => _r('recapMonthTop', _b.recapMonthTop);
+  @override
+  String recapMonthSub(String month) => _rp('recapMonthSub', {'month': month}, () => _b.recapMonthSub(month));
+  @override
+  String get recapKhatmasTop => _r('recapKhatmasTop', _b.recapKhatmasTop);
+  @override
+  String recapKhatmas(int n) => _b.recapKhatmas(n);
+  @override
+  String get recapKhatmasSub => _r('recapKhatmasSub', _b.recapKhatmasSub);
+  @override
+  String get recapDua => _r('recapDua', _b.recapDua);
+  @override
+  String recapSummaryTitle(String year) => _rp('recapSummaryTitle', {'year': year}, () => _b.recapSummaryTitle(year));
+  @override
+  String get recapDayShort => _r('recapDayShort', _b.recapDayShort);
+  @override
+  String get recapMonthShort => _r('recapMonthShort', _b.recapMonthShort);
+  @override
+  String get recapShare => _r('recapShare', _b.recapShare);
+  @override
+  String get recapSave => _r('recapSave', _b.recapSave);
+  @override
+  String get recapSaved => _r('recapSaved', _b.recapSaved);
+  @override
+  String get recapNoPhotoAccess => _r('recapNoPhotoAccess', _b.recapNoPhotoAccess);
+  @override
+  String get recapClose => _r('recapClose', _b.recapClose);
+  @override
+  String get recapNext => _r('recapNext', _b.recapNext);
+  @override
   String get reciterLowQuality => _r('reciterLowQuality', _b.reciterLowQuality);
   @override
   String get groupGone => _r('groupGone', _b.groupGone);
@@ -3855,6 +3921,72 @@ class ArDigitsLocalizations extends AppLocalizations {
   String get lateAssign => _b.lateAssign;
   @override
   String get lateDecided => _b.lateDecided;
+  @override
+  String recapTitle(String year) => arDigits(_b.recapTitle(year));
+  @override
+  String get recapCardSub => _b.recapCardSub;
+  @override
+  String get recapIntroTop => _b.recapIntroTop;
+  @override
+  String get recapIntroSub => _b.recapIntroSub;
+  @override
+  String get recapReadTop => _b.recapReadTop;
+  @override
+  String recapAbout(String part) => arDigits(_b.recapAbout(part));
+  @override
+  String recapAboutN(String n) => arDigits(_b.recapAboutN(n));
+  @override
+  String recapJuzDecimal(String n) => arDigits(_b.recapJuzDecimal(n));
+  @override
+  String get recapWardsTop => _b.recapWardsTop;
+  @override
+  String recapWards(int n) => arDigits(_b.recapWards(n));
+  @override
+  String recapOnTime(int n) => arDigits(_b.recapOnTime(n));
+  @override
+  String get recapExtrasTop => _b.recapExtrasTop;
+  @override
+  String recapExtras(int n) => arDigits(_b.recapExtras(n));
+  @override
+  String get recapExtrasSub => _b.recapExtrasSub;
+  @override
+  String get recapStreakTop => _b.recapStreakTop;
+  @override
+  String recapStreak(int n) => arDigits(_b.recapStreak(n));
+  @override
+  String get recapStreakSub => _b.recapStreakSub;
+  @override
+  String get recapDayTop => _b.recapDayTop;
+  @override
+  String get recapMonthTop => _b.recapMonthTop;
+  @override
+  String recapMonthSub(String month) => arDigits(_b.recapMonthSub(month));
+  @override
+  String get recapKhatmasTop => _b.recapKhatmasTop;
+  @override
+  String recapKhatmas(int n) => arDigits(_b.recapKhatmas(n));
+  @override
+  String get recapKhatmasSub => _b.recapKhatmasSub;
+  @override
+  String get recapDua => _b.recapDua;
+  @override
+  String recapSummaryTitle(String year) => arDigits(_b.recapSummaryTitle(year));
+  @override
+  String get recapDayShort => _b.recapDayShort;
+  @override
+  String get recapMonthShort => _b.recapMonthShort;
+  @override
+  String get recapShare => _b.recapShare;
+  @override
+  String get recapSave => _b.recapSave;
+  @override
+  String get recapSaved => _b.recapSaved;
+  @override
+  String get recapNoPhotoAccess => _b.recapNoPhotoAccess;
+  @override
+  String get recapClose => _b.recapClose;
+  @override
+  String get recapNext => _b.recapNext;
   @override
   String get reciterLowQuality => _b.reciterLowQuality;
   @override

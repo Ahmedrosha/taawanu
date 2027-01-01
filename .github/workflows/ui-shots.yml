@@ -1,0 +1,31 @@
+name: UI shots
+
+# يدوي: بيصوّر شاشات من الاختبارات (بأرقام تجريبية، من غير أي بيانات مستخدمين) عشان الشكل يتراجع قبل البناء.
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - run: flutter pub get && flutter gen-l10n
+      - name: Shots
+        run: |
+          export SHOTS_DIR="$RUNNER_TEMP/shots"; mkdir -p "$SHOTS_DIR"
+          base=https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsansarabic
+          curl -sSLf -o "$SHOTS_DIR/Regular.ttf" "$base/IBMPlexSansArabic-Regular.ttf"
+          curl -sSLf -o "$SHOTS_DIR/Bold.ttf" "$base/IBMPlexSansArabic-Bold.ttf"
+          cp "$FLUTTER_ROOT/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf" "$SHOTS_DIR/MaterialIcons.otf"
+          flutter test test/year_recap_test.dart
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots/*.png
+          retention-days: 3
